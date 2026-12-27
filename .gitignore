@@ -17,3 +17,4 @@ ai_pipeline/dist/
 ai_pipeline/**/__pycache__/
 ai_pipeline/data/.checkpoint_*.json
 *API KEY*.txt
+design/
