@@ -1,19 +1,21 @@
 package com.nabdaldhikr.app.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.*
-import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -21,40 +23,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.nabdaldhikr.app.R
-import com.nabdaldhikr.app.ui.theme.PrimaryGold
-import com.nabdaldhikr.app.ui.theme.ScreenGradient
+import com.nabdaldhikr.app.ui.components.EightPointStarWatermark
+import com.nabdaldhikr.app.ui.theme.AmiriFontFamily
+import com.nabdaldhikr.app.ui.theme.NabdTheme
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun SplashScreen(navController: NavController) {
-    var visible by remember { mutableStateOf(false) }
-
-    // حركة النبض الفاخرة للشعار
-    val infiniteTransition = rememberInfiniteTransition(label = "PulseTransition")
-    val pulseScale by infiniteTransition.animateFloat(
-        initialValue = 0.95f,
-        targetValue = 1.05f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "PulseScale"
-    )
-
-    // حركة تنقل النقطة الرمادية
-    val offsetY by infiniteTransition.animateFloat(
-        initialValue = -10f,
-        targetValue = 10f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "DotOffset"
-    )
+    val colors = NabdTheme.colors
+    val contentAlpha = remember { Animatable(0f) }
+    val contentScale = remember { Animatable(0.96f) }
+    val lineProgress = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        visible = true
-        delay(2400)
+        launch {
+            contentAlpha.animateTo(1f, tween(durationMillis = 700, easing = FastOutSlowInEasing))
+        }
+        launch {
+            contentScale.animateTo(1f, tween(durationMillis = 800, easing = FastOutSlowInEasing))
+        }
+        launch {
+            delay(250)
+            lineProgress.animateTo(1f, tween(durationMillis = 1200, easing = FastOutSlowInEasing))
+        }
+        delay(1700)
         navController.navigate("home") {
             popUpTo("splash") { inclusive = true }
         }
@@ -63,73 +56,78 @@ fun SplashScreen(navController: NavController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(ScreenGradient),
+            .background(colors.bg),
         contentAlignment = Alignment.Center
     ) {
-        AnimatedVisibility(
-            visible = visible,
-            enter = fadeIn(animationSpec = tween(900))
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-                modifier = Modifier.fillMaxSize()
-            ) {
-                Spacer(modifier = Modifier.weight(1f))
+        EightPointStarWatermark(
+            color = colors.gold,
+            modifier = Modifier.size(340.dp)
+        )
 
-                // الشعار الرسمي بحجم 170dp مع تأثير النبض والظل المتوهج
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier
-                        .size(170.dp)
-                        .graphicsLayer {
-                            scaleX = pulseScale
-                            scaleY = pulseScale
-                        }
-                ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.app_logo),
-                        contentDescription = "شعار نبض الذكر",
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .shadow(24.dp, CircleShape, spotColor = PrimaryGold)
-                    )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .padding(horizontal = 32.dp)
+                .graphicsLayer {
+                    alpha = contentAlpha.value
+                    scaleX = contentScale.value
+                    scaleY = contentScale.value
                 }
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                // عنوان نبض الذكر ذهبي
-                Text(
-                    text = "نبض الذكر",
-                    fontSize = 38.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = PrimaryGold,
-                    letterSpacing = 1.sp
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(148.dp)
+                    .border(1.dp, colors.borderGold, CircleShape)
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.app_logo),
+                    contentDescription = "شعار نبض الذكر",
+                    modifier = Modifier
+                        .size(132.dp)
+                        .clip(CircleShape)
                 )
+            }
 
-                Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(26.dp))
 
-                // ليطمئن قلبك بذكر الله
-                Text(
-                    text = "ليطمئن قلبك بذكر الله",
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFFE8D5A0)
-                )
+            Text(
+                text = "نبض الذكر",
+                fontFamily = AmiriFontFamily,
+                fontSize = 36.sp,
+                fontWeight = FontWeight.Bold,
+                color = colors.gold,
+                letterSpacing = 0.sp
+            )
 
-                Spacer(modifier = Modifier.height(44.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-                // مؤشر التحميل العصري: نقطة رمادية بحركة نطط
+            Text(
+                text = "ليطمئن قلبك بذكر الله",
+                fontFamily = AmiriFontFamily,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Normal,
+                color = colors.inkSecondary,
+                letterSpacing = 0.sp
+            )
+
+            Spacer(modifier = Modifier.height(34.dp))
+
+            Box(
+                modifier = Modifier
+                    .width(72.dp)
+                    .height(1.5.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(colors.track)
+            ) {
                 Box(
                     modifier = Modifier
-                        .graphicsLayer { translationY = offsetY * density }
-                        .size(20.dp)
-                        .clip(CircleShape)
-                        .background(Color(0xFF808B86))
+                        .fillMaxHeight()
+                        .fillMaxWidth(lineProgress.value)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(colors.gold)
                 )
-
-                Spacer(modifier = Modifier.weight(1.2f))
             }
         }
     }

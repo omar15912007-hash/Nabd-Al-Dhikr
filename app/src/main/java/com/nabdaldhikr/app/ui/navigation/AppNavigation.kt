@@ -15,13 +15,11 @@ import com.nabdaldhikr.app.ui.screens.AzkarDetailScreen
 import com.nabdaldhikr.app.ui.screens.AzkarListScreen
 import com.nabdaldhikr.app.ui.screens.FavoritesScreen
 import com.nabdaldhikr.app.ui.screens.HomeScreen
-import com.nabdaldhikr.app.ui.screens.NabdAiChatScreen
 import com.nabdaldhikr.app.ui.screens.QiblaScreen
 import com.nabdaldhikr.app.ui.screens.SearchScreen
 import com.nabdaldhikr.app.ui.screens.SettingsScreen
 import com.nabdaldhikr.app.ui.screens.SplashScreen
 import com.nabdaldhikr.app.ui.screens.TasbihScreen
-import com.nabdaldhikr.app.viewmodel.AiAssistantViewModel
 import com.nabdaldhikr.app.viewmodel.AzkarViewModel
 import com.nabdaldhikr.app.viewmodel.SettingsViewModel
 import com.nabdaldhikr.app.viewmodel.TasbihViewModel
@@ -31,7 +29,6 @@ fun AppNavigation(settingsViewModel: SettingsViewModel) {
     val navController = rememberNavController()
     val azkarViewModel: AzkarViewModel = viewModel()
     val tasbihViewModel: TasbihViewModel = viewModel()
-    val aiAssistantViewModel: AiAssistantViewModel = viewModel()
     val vibrationEnabled by settingsViewModel.vibrationEnabled.collectAsState()
 
     NavHost(
@@ -62,13 +59,6 @@ fun AppNavigation(settingsViewModel: SettingsViewModel) {
                 azkarViewModel = azkarViewModel
             )
         }
-        composable("nabd_ai") {
-            NabdAiChatScreen(
-                navController = navController,
-                azkarViewModel = azkarViewModel,
-                aiViewModel = aiAssistantViewModel
-            )
-        }
         composable("azkar/{categoryId}") { backStackEntry ->
             val categoryId = backStackEntry.arguments?.getString("categoryId") ?: ""
             AzkarListScreen(
@@ -85,8 +75,7 @@ fun AppNavigation(settingsViewModel: SettingsViewModel) {
                 initialIndex = azkarIndex,
                 navController = navController,
                 azkarViewModel = azkarViewModel,
-                settingsViewModel = settingsViewModel,
-                aiViewModel = aiAssistantViewModel
+                settingsViewModel = settingsViewModel
             )
         }
         composable("tasbih") {
@@ -105,8 +94,7 @@ fun AppNavigation(settingsViewModel: SettingsViewModel) {
         composable("settings") {
             SettingsScreen(
                 navController = navController,
-                viewModel = settingsViewModel,
-                aiViewModel = aiAssistantViewModel
+                viewModel = settingsViewModel
             )
         }
         composable("favorites") {
@@ -118,8 +106,7 @@ fun AppNavigation(settingsViewModel: SettingsViewModel) {
         composable("search") {
             SearchScreen(
                 navController = navController,
-                azkarViewModel = azkarViewModel,
-                aiViewModel = aiAssistantViewModel
+                azkarViewModel = azkarViewModel
             )
         }
     }

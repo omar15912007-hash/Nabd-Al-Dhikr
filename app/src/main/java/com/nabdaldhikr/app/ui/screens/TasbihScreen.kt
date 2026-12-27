@@ -1,7 +1,11 @@
 package com.nabdaldhikr.app.ui.screens
 
 import android.view.HapticFeedbackConstants
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -20,8 +24,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -31,11 +36,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
-import com.nabdaldhikr.app.ui.theme.*
+import com.nabdaldhikr.app.ui.components.SubtleTopHairline
+import com.nabdaldhikr.app.ui.theme.AmiriFontFamily
+import com.nabdaldhikr.app.ui.theme.NabdTheme
+import com.nabdaldhikr.app.ui.theme.PlexArabicFontFamily
 import com.nabdaldhikr.app.viewmodel.SettingsViewModel
+import com.nabdaldhikr.app.viewmodel.TasbihDhikr
 import com.nabdaldhikr.app.viewmodel.TasbihViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,6 +56,7 @@ fun TasbihScreen(
     viewModel: TasbihViewModel,
     settingsViewModel: SettingsViewModel
 ) {
+    val colors = NabdTheme.colors
     val dhikrList by viewModel.dhikrList.collectAsState()
     val selectedIndex by viewModel.selectedIndex.collectAsState()
     val vibrationEnabled by settingsViewModel.vibrationEnabled.collectAsState()
@@ -51,9 +64,9 @@ fun TasbihScreen(
     val currentDhikr = if (dhikrList.isNotEmpty()) {
         dhikrList[selectedIndex.coerceIn(0, maxOf(0, dhikrList.lastIndex))]
     } else {
-        com.nabdaldhikr.app.viewmodel.TasbihDhikr("default", "سبحان الله", 33, 0)
+        TasbihDhikr("default", "سبحان الله", 33, 0)
     }
-    
+
     val totalCount = dhikrList.sumOf { it.count }
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
@@ -62,132 +75,147 @@ fun TasbihScreen(
     var dhikrText by remember { mutableStateOf("") }
     var dhikrTarget by remember { mutableStateOf("33") }
 
-    // انضغاط نابض للقرص عند التسبيح
     var dialScale by remember { mutableFloatStateOf(1f) }
     val animatedDialScale by animateFloatAsState(
         targetValue = dialScale,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "TasbihDialScale"
     )
 
     val handleIncrement = {
-        dialScale = 1.05f
+        dialScale = 0.96f
         viewModel.increment()
         if (vibrationEnabled) {
             view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
         }
         coroutineScope.launch {
-            delay(100)
+            delay(95)
             dialScale = 1f
         }
     }
 
     Scaffold(
-        containerColor = ScreenBg,
+        containerColor = colors.bg,
         topBar = {
-            TopAppBar(
-                // يمينًا سهم رجوع ثم "المسبحة الإلكترونية" أبيض bold
-                title = { 
-                    Text(
-                        text = "المسبحة الإلكترونية", 
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    ) 
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack, 
-                            contentDescription = "رجوع",
-                            tint = TextPrimary
+            Column(modifier = Modifier.background(colors.bg)) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = "المسبحة الإلكترونية",
+                            fontFamily = AmiriFontFamily,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.inkPrimary,
+                            letterSpacing = 0.sp
                         )
-                    }
-                },
-                // ويسارًا بصريًا: أيقونة + عند أقصى اليسار ثم أيقونة Refresh
-                actions = {
-                    IconButton(onClick = { viewModel.reset() }) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh, 
-                            contentDescription = "تصفير الذكر الحالي",
-                            tint = TextSecondary
-                        )
-                    }
-                    IconButton(onClick = { showCustomDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Filled.Add, 
-                            contentDescription = "إضافة ذكر مخصص",
-                            tint = PrimaryGold
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = HeaderBg
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "رجوع",
+                                tint = colors.inkPrimary
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { viewModel.reset() }) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = "تصفير الذكر الحالي",
+                                tint = colors.inkSecondary
+                            )
+                        }
+                        IconButton(onClick = { showCustomDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Add,
+                                contentDescription = "إضافة ذكر مخصص",
+                                tint = colors.gold
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.bg)
                 )
-            )
+                SubtleTopHairline(color = colors.border)
+            }
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ScreenGradient)
+                .background(colors.bg)
                 .padding(padding)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null
-                ) {
-                    handleIncrement()
-                },
+                ) { handleIncrement() },
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.weight(0.8f))
+            Spacer(modifier = Modifier.weight(0.7f))
 
-            // الذكر الحالي ذهبي 28sp بتوسيط في الثلث العلوي
             Text(
                 text = currentDhikr.text,
-                fontSize = 28.sp,
+                fontFamily = AmiriFontFamily,
+                fontSize = 30.sp,
+                lineHeight = 44.sp,
                 fontWeight = FontWeight.Bold,
-                color = PrimaryGold,
+                color = colors.gold,
                 textAlign = TextAlign.Center,
+                letterSpacing = 0.sp,
                 modifier = Modifier.padding(horizontal = 24.dp)
             )
 
-            Spacer(modifier = Modifier.height(36.dp))
+            Spacer(modifier = Modifier.height(34.dp))
 
-            // دائرة ~230dp بخلفية #17452F بداخلها العداد أبيض 64sp bold وتحته "/ 33" ذهبي 20sp
-            // وحول الدائرة حلقة تقدم ذهبية سماكة ~8dp تبدأ من الساعة 12 وتتملى clockwise بنسبة العداد/الهدف
             val progressRatio = if (currentDhikr.target > 0) {
                 (currentDhikr.count.toFloat() / currentDhikr.target.toFloat()).coerceIn(0f, 1f)
             } else 0f
+            val isTargetDone = progressRatio >= 1f
 
             val animatedProgressRatio by animateFloatAsState(
                 targetValue = progressRatio,
-                animationSpec = tween(300, easing = FastOutSlowInEasing),
+                animationSpec = tween(280, easing = FastOutSlowInEasing),
                 label = "TasbihArcAnimation"
             )
 
+            val tickCount = currentDhikr.target.coerceIn(12, 60)
+            val accentColor = if (isTargetDone) colors.completed else colors.gold
+
             Box(
                 modifier = Modifier
-                    .size(234.dp)
+                    .size(244.dp)
                     .graphicsLayer {
                         scaleX = animatedDialScale
                         scaleY = animatedDialScale
                     },
                 contentAlignment = Alignment.Center
             ) {
-                // حلقة التقدم الدائرية حول الدائرة
                 Canvas(modifier = Modifier.fillMaxSize()) {
-                    val strokeW = 8.dp.toPx()
-                    val arcStroke = Stroke(width = strokeW, cap = StrokeCap.Round)
-                    val arcRadius = (size.minDimension - strokeW) / 2f
-                    val arcTopLeft = androidx.compose.ui.geometry.Offset(
-                        (size.width - arcRadius * 2) / 2f,
-                        (size.height - arcRadius * 2) / 2f
-                    )
-                    val arcSize = androidx.compose.ui.geometry.Size(arcRadius * 2, arcRadius * 2)
+                    val outerRadius = size.minDimension / 2f - 2.dp.toPx()
+                    val innerTickRadius = outerRadius - 6.dp.toPx()
+                    val arcRadius = outerRadius - 14.dp.toPx()
 
-                    // مسار الحلقة الفارغ
+                    // تدريجات المسبحة الدقيقة
+                    for (i in 0 until tickCount) {
+                        val angleRad = (-90.0 + (360.0 / tickCount) * i) * PI / 180.0
+                        val cosA = cos(angleRad).toFloat()
+                        val sinA = sin(angleRad).toFloat()
+                        val activeTick = (i.toFloat() / tickCount) < animatedProgressRatio
+                        drawLine(
+                            color = if (activeTick) accentColor.copy(alpha = 0.9f) else colors.border,
+                            start = Offset(center.x + innerTickRadius * cosA, center.y + innerTickRadius * sinA),
+                            end = Offset(center.x + outerRadius * cosA, center.y + outerRadius * sinA),
+                            strokeWidth = if (activeTick) 2.dp.toPx() else 1.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+
+                    val arcStroke = Stroke(width = 6.dp.toPx(), cap = StrokeCap.Round)
+                    val arcTopLeft = Offset(center.x - arcRadius, center.y - arcRadius)
+                    val arcSize = Size(arcRadius * 2f, arcRadius * 2f)
+
                     drawArc(
-                        color = ProgressTrack,
+                        color = colors.track,
                         startAngle = 0f,
                         sweepAngle = 360f,
                         useCenter = false,
@@ -196,10 +224,9 @@ fun TasbihScreen(
                         style = arcStroke
                     )
 
-                    // التعبئة الذهبية تبدأ من الساعة 12 (-90 درجة) في اتجاه عقارب الساعة
                     if (animatedProgressRatio > 0f) {
                         drawArc(
-                            color = if (progressRatio >= 1f) CompletedGreen else PrimaryGold,
+                            color = accentColor,
                             startAngle = -90f,
                             sweepAngle = animatedProgressRatio * 360f,
                             useCenter = false,
@@ -210,137 +237,148 @@ fun TasbihScreen(
                     }
                 }
 
-                // الدائرة الداخلية بخلفية #17452F وتدرج زمردي فاخر
                 Surface(
                     shape = CircleShape,
-                    color = CardBg,
-                    border = BorderStroke(1.dp, PrimaryGold.copy(alpha = 0.25f)),
-                    modifier = Modifier
-                        .size(208.dp)
-                        .shadow(16.dp, CircleShape, spotColor = PrimaryGold)
+                    color = colors.surface,
+                    border = BorderStroke(0.8.dp, if (isTargetDone) colors.completed.copy(alpha = 0.55f) else colors.borderGold),
+                    modifier = Modifier.size(198.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(CardGradient),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
                     ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            // العداد أبيض 64sp bold
-                            Text(
-                                text = currentDhikr.count.toString(),
-                                fontSize = 64.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            // تحته "/ 33" ذهبي 20sp
-                            Text(
-                                text = "/ ${currentDhikr.target}",
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = if (progressRatio >= 1f) CompletedGreen else PrimaryGold
-                            )
-                        }
+                        Text(
+                            text = currentDhikr.count.toString(),
+                            fontFamily = PlexArabicFontFamily,
+                            fontSize = 58.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.inkPrimary
+                        )
+                        Text(
+                            text = "/ ${currentDhikr.target}",
+                            fontFamily = PlexArabicFontFamily,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isTargetDone) colors.completed else colors.goldMuted
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // سطر "المجموع الكلي: X" بتوسيط
             Text(
-                text = "المجموع الكلي: $totalCount",
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = TextSecondary
+                text = "انقر في أي مكان للتسبيح",
+                fontFamily = PlexArabicFontFamily,
+                fontSize = 12.sp,
+                color = colors.inkMuted
             )
+
+            Spacer(modifier = Modifier.weight(0.9f))
+
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = colors.surface,
+                border = BorderStroke(0.8.dp, colors.border)
+            ) {
+                Text(
+                    text = "المجموع الكلي: $totalCount",
+                    fontFamily = PlexArabicFontFamily,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.inkSecondary,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+                )
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // صف Chips أفقي قابل للسكرول باستدارة 12dp
             LazyRow(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 itemsIndexed(dhikrList, key = { _, item -> item.id }) { index, item ->
                     val isSelected = selectedIndex == index
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (isSelected) PrimaryGold else Color.Transparent,
-                        border = if (isSelected) null else BorderStroke(1.dp, ProgressTrack),
-                        modifier = Modifier.clickable { viewModel.selectDhikr(index) }
+                        shape = RoundedCornerShape(50),
+                        color = if (isSelected) colors.goldSoft else colors.surface,
+                        border = BorderStroke(
+                            0.8.dp,
+                            if (isSelected) colors.gold else colors.border
+                        ),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .clickable { viewModel.selectDhikr(index) }
                     ) {
                         Text(
                             text = item.text,
-                            color = if (isSelected) ScreenBg else TextPrimary,
-                            fontSize = 14.sp,
-                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                            fontFamily = PlexArabicFontFamily,
+                            color = if (isSelected) colors.gold else colors.inkSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 8.dp)
                         )
                     }
                 }
             }
-            
-            Spacer(modifier = Modifier.height(24.dp))
+
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
-    // Dialog "ذكر مخصص": خلفية #2A2A2E باستدارة 24dp
     if (showCustomDialog) {
         AlertDialog(
             onDismissRequest = { showCustomDialog = false },
-            containerColor = DialogBg,
-            shape = RoundedCornerShape(24.dp),
+            containerColor = colors.surfaceElevated,
+            shape = RoundedCornerShape(22.dp),
             title = {
                 Text(
                     text = "ذكر مخصص",
+                    fontFamily = PlexArabicFontFamily,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = colors.inkPrimary
                 )
             },
             text = {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    // حقل بإطار رفيع hint "نص الذكر" باستدارة 8dp
                     OutlinedTextField(
                         value = dhikrText,
                         onValueChange = { dhikrText = it },
-                        placeholder = { Text("نص الذكر", color = TextSecondary) },
-                        shape = RoundedCornerShape(8.dp),
+                        placeholder = { Text("نص الذكر", color = colors.inkMuted) },
+                        shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryGold,
-                            unfocusedBorderColor = ProgressTrack,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary
+                            focusedBorderColor = colors.gold,
+                            unfocusedBorderColor = colors.border,
+                            focusedTextColor = colors.inkPrimary,
+                            unfocusedTextColor = colors.inkPrimary,
+                            cursorColor = colors.gold
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(bottom = 12.dp)
                     )
 
-                    // حقل رقمي بإطار رفيع بعنوان على الحدود "عدد العدات" بقيمة افتراضية 33
                     OutlinedTextField(
                         value = dhikrTarget,
                         onValueChange = { dhikrTarget = it.filter { c -> c.isDigit() } },
-                        label = { Text("عدد العدات", color = TextSecondary) },
+                        label = { Text("عدد العدات", color = colors.inkSecondary) },
                         singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = PrimaryGold,
-                            unfocusedBorderColor = ProgressTrack,
-                            focusedTextColor = TextPrimary,
-                            unfocusedTextColor = TextPrimary
+                            focusedBorderColor = colors.gold,
+                            unfocusedBorderColor = colors.border,
+                            focusedTextColor = colors.inkPrimary,
+                            unfocusedTextColor = colors.inkPrimary,
+                            cursorColor = colors.gold
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
             },
             confirmButton = {
-                // أسفل اليسار زرا نص ذهبي: "إضافة" و"إلغاء"
                 TextButton(onClick = {
                     val countValue = dhikrTarget.toIntOrNull() ?: 33
                     if (dhikrText.isNotBlank()) {
@@ -350,12 +388,12 @@ fun TasbihScreen(
                         dhikrTarget = "33"
                     }
                 }) {
-                    Text("إضافة", color = PrimaryGold, fontWeight = FontWeight.Bold)
+                    Text("إضافة", fontFamily = PlexArabicFontFamily, color = colors.gold, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showCustomDialog = false }) {
-                    Text("إلغاء", color = PrimaryGold)
+                    Text("إلغاء", fontFamily = PlexArabicFontFamily, color = colors.inkSecondary)
                 }
             }
         )

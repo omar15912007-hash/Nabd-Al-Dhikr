@@ -7,9 +7,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -18,152 +21,142 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nabdaldhikr.app.ui.screens.CategoryItem
-import com.nabdaldhikr.app.ui.theme.*
+import com.nabdaldhikr.app.ui.theme.NabdTheme
+import com.nabdaldhikr.app.ui.theme.PlexArabicFontFamily
 
 @Composable
 fun CategoryCard(
     item: CategoryItem,
-    progress: Pair<Int, Int>, // completed, total
+    progress: Pair<Int, Int>,
     onClick: () -> Unit
 ) {
-    val isCompleted = progress.second > 0 && progress.first == progress.second
-    val progressFloat = if (progress.second > 0) progress.first.toFloat() / progress.second.toFloat() else 0f
+    val colors = NabdTheme.colors
+    val isCompleted = progress.second > 0 && progress.first >= progress.second
+    val progressFloat = if (progress.second > 0) {
+        (progress.first.toFloat() / progress.second.toFloat()).coerceIn(0f, 1f)
+    } else 0f
 
-    // شريط تقدم انسيابي متحرك
     val animatedProgress by animateFloatAsState(
         targetValue = progressFloat,
-        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
-        label = "ProgressBarAnimation"
+        animationSpec = tween(durationMillis = 500, easing = FastOutSlowInEasing),
+        label = "CategoryProgress"
     )
 
-    Card(
+    val borderColor = if (isCompleted) colors.completed.copy(alpha = 0.45f) else colors.border
+    val accentColor = if (isCompleted) colors.completed else colors.gold
+    val accentSoft = if (isCompleted) colors.completedSoft else colors.goldSoft
+
+    Surface(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(160.dp),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = CardBg
-        ),
-        border = BorderStroke(
-            1.dp,
-            if (isCompleted) CompletedGreen.copy(alpha = 0.6f) else CardBorder
-        ),
-        elevation = CardDefaults.cardElevation(
-            defaultElevation = if (isCompleted) 4.dp else 2.dp
-        )
+            .height(132.dp),
+        shape = RoundedCornerShape(18.dp),
+        color = colors.surface,
+        border = BorderStroke(0.8.dp, borderColor),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp
     ) {
-        Box(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(CardGradient)
+                .padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                // حاوية أيقونة أنيقة
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(52.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isCompleted) CompletedGreen.copy(alpha = 0.12f)
-                            else PrimaryGold.copy(alpha = 0.08f)
-                        )
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(accentSoft)
                 ) {
                     Icon(
                         imageVector = item.icon,
                         contentDescription = item.nameAr,
-                        tint = if (isCompleted) CompletedGreen else PrimaryGold,
-                        modifier = Modifier.size(34.dp)
+                        tint = accentColor,
+                        modifier = Modifier.size(21.dp)
                     )
                 }
 
-                // اسم الفئة أبيض bold مقاس 16sp
-                Text(
-                    text = item.nameAr,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.sp,
-                    textAlign = TextAlign.Center,
-                    color = TextPrimary,
-                    maxLines = 2
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // شريط تقدم 4dp بعرض الكارت
-                    Canvas(
+                if (isCompleted) {
+                    Box(
+                        contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(colors.completedSoft)
                     ) {
-                        val trackColor = ProgressTrack
-                        val fillColor = if (isCompleted) CompletedGreen else PrimaryGold
-                        val strokeH = size.height
-                        val cornerRadius = CornerRadius(strokeH / 2, strokeH / 2)
-
-                        // مسار شريط التقدم الفارغ #2E5B4A
-                        drawRoundRect(
-                            color = trackColor,
-                            size = size,
-                            cornerRadius = cornerRadius
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = "مكتمل",
+                            tint = colors.completed,
+                            modifier = Modifier.size(14.dp)
                         )
-
-                        if (animatedProgress > 0f) {
-                            val fillWidth = size.width * animatedProgress
-                            drawRoundRect(
-                                color = fillColor,
-                                topLeft = Offset(x = size.width - fillWidth, y = 0f),
-                                size = Size(width = fillWidth, height = strokeH),
-                                cornerRadius = cornerRadius
-                            )
-                        } else {
-                            // عند صفر نقطة ذهبية صغيرة عند الطرف اليمين فقط
-                            drawCircle(
-                                color = PrimaryGold,
-                                radius = strokeH / 2,
-                                center = Offset(x = size.width - (strokeH / 2), y = strokeH / 2)
-                            )
-                        }
                     }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    // العداد بصيغة "منجز/كلي" بدون مسافات (0/15) بمحاذاة الطرف الشمال مقاس 12sp
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                } else {
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.bgElevated,
+                        border = BorderStroke(0.6.dp, colors.border)
                     ) {
-                        if (isCompleted) {
-                            Text(
-                                text = "مكتمل ✓",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = CompletedGreen
-                            )
-                        } else {
-                            Spacer(modifier = Modifier.width(1.dp))
-                        }
-
                         Text(
                             text = "${progress.first}/${progress.second}",
-                            fontSize = 12.sp,
+                            fontFamily = PlexArabicFontFamily,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
-                            color = if (isCompleted) CompletedGreen else TextSecondary,
-                            modifier = Modifier.align(Alignment.CenterVertically)
+                            color = if (progress.first > 0) colors.gold else colors.inkMuted,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = item.nameAr,
+                    fontFamily = PlexArabicFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.5.sp,
+                    lineHeight = 20.sp,
+                    textAlign = TextAlign.Start,
+                    color = colors.inkPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Canvas(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                ) {
+                    val corner = CornerRadius(size.height / 2f, size.height / 2f)
+                    drawRoundRect(
+                        color = colors.track,
+                        size = size,
+                        cornerRadius = corner
+                    )
+                    if (animatedProgress > 0f) {
+                        val fillWidth = size.width * animatedProgress
+                        drawRoundRect(
+                            color = accentColor,
+                            topLeft = Offset(x = size.width - fillWidth, y = 0f),
+                            size = Size(width = fillWidth, height = size.height),
+                            cornerRadius = corner
                         )
                     }
                 }

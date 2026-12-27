@@ -4,32 +4,49 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+
+val LocalNabdColors = staticCompositionLocalOf { DarkNabdPalette }
+
+object NabdTheme {
+    val colors: NabdPalette
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalNabdColors.current
+}
 
 private val DarkColorScheme = darkColorScheme(
-    background = ScreenBg,
-    surface = CardBg,
-    primary = PrimaryGold,
-    onPrimary = ScreenBg,
-    onSurface = TextPrimary,
-    onBackground = TextPrimary,
-    secondary = PrimaryGold,
-    onSecondary = ScreenBg,
-    surfaceVariant = HeaderBg,
-    onSurfaceVariant = TextSecondary,
-    outline = ProgressTrack,
-    tertiary = CompletedGreen
+    background = DarkNabdPalette.bg,
+    surface = DarkNabdPalette.surface,
+    primary = DarkNabdPalette.gold,
+    onPrimary = DarkNabdPalette.onGold,
+    onSurface = DarkNabdPalette.inkPrimary,
+    onBackground = DarkNabdPalette.inkPrimary,
+    secondary = DarkNabdPalette.goldMuted,
+    onSecondary = DarkNabdPalette.onGold,
+    surfaceVariant = DarkNabdPalette.bgElevated,
+    onSurfaceVariant = DarkNabdPalette.inkSecondary,
+    outline = DarkNabdPalette.border,
+    tertiary = DarkNabdPalette.completed,
+    error = DarkNabdPalette.danger
 )
 
 private val LightColorScheme = lightColorScheme(
-    background = Color(0xFFF5F5F0),
-    surface = Color(0xFFFFFFFF),
-    primary = Color(0xFF2A7A5E),
-    onPrimary = TextPrimary,
-    onSurface = Color(0xFF0D3B2E),
-    onBackground = Color(0xFF0D3B2E),
-    secondary = PrimaryGold,
-    surfaceVariant = Color(0xFFE8E8E0)
+    background = LightNabdPalette.bg,
+    surface = LightNabdPalette.surface,
+    primary = LightNabdPalette.gold,
+    onPrimary = LightNabdPalette.onGold,
+    onSurface = LightNabdPalette.inkPrimary,
+    onBackground = LightNabdPalette.inkPrimary,
+    secondary = LightNabdPalette.goldMuted,
+    onSecondary = LightNabdPalette.onGold,
+    surfaceVariant = LightNabdPalette.bgElevated,
+    onSurfaceVariant = LightNabdPalette.inkSecondary,
+    outline = LightNabdPalette.border,
+    tertiary = LightNabdPalette.completed,
+    error = LightNabdPalette.danger
 )
 
 @Composable
@@ -37,11 +54,14 @@ fun NabdAlDhikrTheme(
     isDarkTheme: Boolean = true,
     content: @Composable () -> Unit
 ) {
+    val palette = if (isDarkTheme) DarkNabdPalette else LightNabdPalette
     val colorScheme = if (isDarkTheme) DarkColorScheme else LightColorScheme
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalNabdColors provides palette) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }

@@ -1,12 +1,14 @@
 package com.nabdaldhikr.app.ui.screens
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -17,16 +19,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.navigation.NavController
-import com.nabdaldhikr.app.ui.theme.*
+import com.nabdaldhikr.app.ui.theme.AmiriFontFamily
+import com.nabdaldhikr.app.ui.theme.NabdTheme
+import com.nabdaldhikr.app.ui.theme.PlexArabicFontFamily
 import com.nabdaldhikr.app.viewmodel.AzkarViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,145 +39,180 @@ fun AzkarListScreen(
     navController: NavController,
     azkarViewModel: AzkarViewModel
 ) {
-    val category = azkarViewModel.getCategory(categoryId)
+    val colors = NabdTheme.colors
+    val category = azkarViewModel.getCategory(categoryId) ?: return
     val counters by azkarViewModel.counters.collectAsState()
-    
     var showResetDialog by remember { mutableStateOf(false) }
 
-    if (category == null) {
-        return
-    }
-
     val progress = azkarViewModel.getCategoryProgress(categoryId, counters)
+    val categoryFraction by animateFloatAsState(
+        targetValue = if (progress.second > 0) (progress.first.toFloat() / progress.second.toFloat()).coerceIn(0f, 1f) else 0f,
+        animationSpec = tween(400, easing = FastOutSlowInEasing),
+        label = "CategoryTopProgress"
+    )
+    val isAllDone = progress.second > 0 && progress.first >= progress.second
 
     Scaffold(
-        containerColor = ScreenBg,
+        containerColor = colors.bg,
         topBar = {
-            TopAppBar(
-                title = { 
-                    Text(
-                        text = category.nameAr, 
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    ) 
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack, 
-                            contentDescription = "رجوع",
-                            tint = TextPrimary
+            Column(modifier = Modifier.background(colors.bg)) {
+                TopAppBar(
+                    title = {
+                        Text(
+                            text = category.nameAr,
+                            fontFamily = AmiriFontFamily,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = colors.inkPrimary,
+                            letterSpacing = 0.sp
                         )
-                    }
-                },
-                actions = {
-                    // العداد بصيغة "منجز / كلي" بمسافات (0 / 15) ذهبي
-                    Text(
-                        text = "${progress.first} / ${progress.second}",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
-                        color = if (progress.first == progress.second && progress.second > 0) CompletedGreen else PrimaryGold,
-                        modifier = Modifier.padding(end = 4.dp)
-                    )
-                    // أيقونة تصفير عند أقصى اليسار
-                    IconButton(onClick = { showResetDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh, 
-                            contentDescription = "إعادة ضبط",
-                            tint = TextSecondary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = HeaderBg
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "رجوع",
+                                tint = colors.inkPrimary
+                            )
+                        }
+                    },
+                    actions = {
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isAllDone) colors.completedSoft else colors.surface,
+                            border = BorderStroke(
+                                0.8.dp,
+                                if (isAllDone) colors.completed.copy(alpha = 0.45f) else colors.border
+                            )
+                        ) {
+                            Text(
+                                text = "${progress.first}/${progress.second}",
+                                fontFamily = PlexArabicFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.5.sp,
+                                color = if (isAllDone) colors.completed else colors.gold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                        IconButton(onClick = { showResetDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = "إعادة ضبط",
+                                tint = colors.inkSecondary
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.bg)
                 )
-            )
+                LinearProgressIndicator(
+                    progress = { categoryFraction },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp),
+                    color = if (isAllDone) colors.completed else colors.gold,
+                    trackColor = colors.border
+                )
+            }
         }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ScreenGradient)
+                .background(colors.bg)
                 .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             itemsIndexed(category.azkarList, key = { _, azkar -> azkar.id }) { index, azkar ->
                 val remaining = azkarViewModel.getRemainingCount(categoryId, azkar.id, counters)
                 val isCompleted = remaining == 0
-                
-                // كروت بعرض كامل باستدارة 24dp وخلفية #17452F وتدرج زمردي فاخر
-                Card(
-                    onClick = {
-                        // ضغط الكارت يفتح تفاصيل الذكر
-                        navController.navigate("azkar_detail/$categoryId/$index")
-                    },
+                val ringFraction = if (azkar.repetition > 0) {
+                    ((azkar.repetition - remaining).toFloat() / azkar.repetition.toFloat()).coerceIn(0f, 1f)
+                } else 1f
+
+                Surface(
+                    onClick = { navController.navigate("azkar_detail/$categoryId/$index") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = CardBg
-                    ),
+                    shape = RoundedCornerShape(16.dp),
+                    color = colors.surface,
                     border = BorderStroke(
-                        1.dp,
-                        if (isCompleted) CompletedGreen.copy(alpha = 0.5f) else CardBorder
+                        0.8.dp,
+                        if (isCompleted) colors.completed.copy(alpha = 0.4f) else colors.border
                     ),
-                    elevation = CardDefaults.cardElevation(defaultElevation = if (isCompleted) 4.dp else 2.dp)
+                    tonalElevation = 0.dp
                 ) {
-                    Box(
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(CardGradient)
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = azkar.text,
+                                fontFamily = AmiriFontFamily,
+                                fontSize = 19.sp,
+                                lineHeight = 34.sp,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                color = if (isCompleted) colors.inkPrimary.copy(alpha = 0.62f) else colors.inkPrimary,
+                                letterSpacing = 0.sp
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = azkar.source,
+                                fontFamily = PlexArabicFontFamily,
+                                fontSize = 12.sp,
+                                color = if (isCompleted) colors.inkMuted else colors.goldMuted
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(14.dp))
+
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.size(46.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                // نص الذكر بالتشكيل أبيض 18sp محاذاة يمين بحد أقصى 3 أسطر ثم "..."
-                                Text(
-                                    text = azkar.text,
-                                    fontSize = 18.sp,
-                                    maxLines = 3,
-                                    overflow = TextOverflow.Ellipsis,
-                                    color = TextPrimary,
-                                    lineHeight = 28.sp
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val stroke = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
+                                drawArc(
+                                    color = if (isCompleted) colors.completed.copy(alpha = 0.25f) else colors.track,
+                                    startAngle = 0f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    style = stroke
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
-                                // تحته المصدر ذهبي 12sp يمينًا
-                                Text(
-                                    text = azkar.source,
-                                    fontSize = 12.sp,
-                                    color = PrimaryGold
-                                )
+                                if (ringFraction > 0f) {
+                                    drawArc(
+                                        color = if (isCompleted) colors.completed else colors.gold,
+                                        startAngle = -90f,
+                                        sweepAngle = 360f * ringFraction,
+                                        useCenter = false,
+                                        style = stroke
+                                    )
+                                }
                             }
-                            
-                            Spacer(modifier = Modifier.width(16.dp))
-                            
-                            // على يسار الكارت شارة دائرية ذهبية ~56dp بداخلها رقم التكرار المتبقي داكن bold
-                            // وعند اكتمال الذكر: الشارة تتحول دائرة خضراء #4CAF50 بعلامة صح داكنة
+
                             Surface(
                                 shape = CircleShape,
-                                color = if (isCompleted) CompletedGreen else PrimaryGold,
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .shadow(6.dp, CircleShape, spotColor = if (isCompleted) CompletedGreen else PrimaryGold)
+                                color = if (isCompleted) colors.completedSoft else colors.bgElevated,
+                                modifier = Modifier.size(38.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
                                     if (isCompleted) {
                                         Icon(
                                             imageVector = Icons.Filled.Check,
                                             contentDescription = "مكتمل",
-                                            tint = ScreenBg,
-                                            modifier = Modifier.size(28.dp)
+                                            tint = colors.completed,
+                                            modifier = Modifier.size(20.dp)
                                         )
                                     } else {
                                         Text(
                                             text = remaining.toString(),
+                                            fontFamily = PlexArabicFontFamily,
                                             fontWeight = FontWeight.Bold,
-                                            color = ScreenBg,
-                                            fontSize = 20.sp
+                                            color = colors.gold,
+                                            fontSize = 15.sp
                                         )
                                     }
                                 }
@@ -186,99 +224,62 @@ fun AzkarListScreen(
         }
 
         if (showResetDialog) {
-            Dialog(
-                onDismissRequest = { showResetDialog = false },
-                properties = DialogProperties(
-                    dismissOnBackPress = true,
-                    dismissOnClickOutside = true,
-                    usePlatformDefaultWidth = false
-                )
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.6f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null
-                        ) { showResetDialog = false },
-                    contentAlignment = Alignment.Center
+            Dialog(onDismissRequest = { showResetDialog = false }) {
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = colors.surfaceElevated,
+                    border = BorderStroke(0.8.dp, colors.border),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth(0.88f)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) { /* يمنع تمرير النقر للخلفية */ },
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBg),
-                        border = BorderStroke(1.dp, PrimaryGold.copy(alpha = 0.25f)),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 8.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .background(CardGradient)
-                                .padding(24.dp)
+                    Column(modifier = Modifier.padding(22.dp)) {
+                        Text(
+                            text = "إعادة ضبط الأذكار",
+                            fontFamily = PlexArabicFontFamily,
+                            color = colors.inkPrimary,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Text(
+                            text = "هل أنت متأكد من تصفير جميع العدادات لهذه الفئة؟",
+                            fontFamily = PlexArabicFontFamily,
+                            color = colors.inkSecondary,
+                            fontSize = 14.sp,
+                            lineHeight = 22.sp
+                        )
+                        Spacer(modifier = Modifier.height(22.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(
-                                text = "إعادة ضبط الأذكار",
-                                color = PrimaryGold,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            
-                            Spacer(modifier = Modifier.height(12.dp))
-                            
-                            Text(
-                                text = "هل أنت متأكد من تصفير جميع العدادات لهذه الفئة؟",
-                                color = Color(0xFFD1D5DB),
-                                fontSize = 15.sp,
-                                lineHeight = 22.sp
-                            )
-                            
-                            Spacer(modifier = Modifier.height(24.dp))
-                            
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.End,
-                                verticalAlignment = Alignment.CenterVertically
+                            TextButton(onClick = { showResetDialog = false }) {
+                                Text(
+                                    text = "إلغاء",
+                                    fontFamily = PlexArabicFontFamily,
+                                    color = colors.inkSecondary,
+                                    fontSize = 14.sp
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Button(
+                                onClick = {
+                                    azkarViewModel.resetCategory(categoryId)
+                                    showResetDialog = false
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = colors.dangerSoft,
+                                    contentColor = colors.danger
+                                ),
+                                border = BorderStroke(0.8.dp, colors.danger.copy(alpha = 0.45f))
                             ) {
-                                // زر إلغاء محايد (يظهر أولاً من اليمين في اتجاه RTL)
-                                TextButton(
-                                    onClick = { showResetDialog = false },
-                                    shape = RoundedCornerShape(12.dp)
-                                ) {
-                                    Text(
-                                        text = "إلغاء",
-                                        color = Color(0xFF9CA3AF),
-                                        fontSize = 15.sp,
-                                        fontWeight = FontWeight.Medium
-                                    )
-                                }
-                                
-                                Spacer(modifier = Modifier.width(8.dp))
-                                
-                                // زر تصفير تدميري (يظهر يساراً في اتجاه RTL)
-                                Button(
-                                    onClick = {
-                                        azkarViewModel.resetCategory(categoryId)
-                                        showResetDialog = false
-                                    },
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = Color(0xFFB3261E).copy(alpha = 0.22f),
-                                        contentColor = Color(0xFFFF6B6B)
-                                    ),
-                                    shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, Color(0xFFFF6B6B).copy(alpha = 0.45f))
-                                ) {
-                                    Text(
-                                        text = "تصفير",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        color = Color(0xFFFF6B6B)
-                                    )
-                                }
+                                Text(
+                                    text = "تصفير",
+                                    fontFamily = PlexArabicFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
                             }
                         }
                     }

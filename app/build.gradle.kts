@@ -13,8 +13,8 @@ android {
         applicationId = "com.nabdaldhikr.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "1.0.7"
+        versionCode = 9
+        versionName = "1.0.8"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -29,14 +29,6 @@ android {
             enableV1Signing = true
             enableV2Signing = true
             enableV3Signing = true
-        }
-    }
-
-    packaging {
-        jniLibs {
-            useLegacyPackaging = true
-            // Gemma 3 (270M) requires 64-bit arm64-v8a; strip unused 8.3MB 32-bit LLM native library
-            excludes += listOf("**/armeabi-v7a/libllm_inference_engine_jni.so")
         }
     }
 
@@ -103,8 +95,7 @@ dependencies {
     // Lifecycle Runtime Compose
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
 
-    // On-device Gemma 3 (270M) LLM Inference (MediaPipe GenAI) & Free Dorar.net / GitHub Releases HTTP (OkHttp)
-    implementation("com.google.mediapipe:tasks-genai:0.10.35")
+    // OkHttp for in-app OTA auto-updater
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     debugImplementation(libs.androidx.ui.tooling)

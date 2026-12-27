@@ -78,6 +78,8 @@ jobs:
           if [ -n "$APK_FOUND" ] && [ -f "$APK_FOUND" ]; then
             echo "Found APK at $APK_FOUND"
             cp "$APK_FOUND" "release-artifacts/NabdAlDhikr.apk"
+            APK_SIZE_MB=$(awk -v b="$(stat -c%s release-artifacts/NabdAlDhikr.apk)" 'BEGIN { printf "%.2f", b/1048576 }')
+            echo "APK_SIZE_MB=$APK_SIZE_MB" >> $GITHUB_ENV
           else
             echo "Error: Release APK not found in app/build/outputs/apk/release"
             exit 1
@@ -126,7 +128,7 @@ jobs:
             ${{ github.event.inputs.changelog || '• ملف تثبيت موحد (NabdAlDhikr.apk) لجميع المعماريات والأجهزة.\n• إدارة متكاملة وسلسة لكافة الأذونات (تثبيت التحديثات، إشعارات الأذكار، وتحديد اتجاه القبلة).\n• نظام تحديث تلقائي داخلي بضغطة زر واحدة (OTA Self-Update).\n• موسوعة أذكار حصن المسلم المحققة كاملاً مع السبحة وبوصلة القبلة الفلكية.' }}
             
             ---
-            **حجم التطبيق:** ~12.4 MB (الموقّع الرسمي الدائم)  
+            **حجم التطبيق:** ~${{ env.APK_SIZE_MB }} MB (الموقّع الرسمي الدائم)  
             **الملف الرسمي الموحد:** `NabdAlDhikr.apk`
           draft: false
           prerelease: false

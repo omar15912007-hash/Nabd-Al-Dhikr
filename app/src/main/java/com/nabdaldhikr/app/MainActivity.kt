@@ -2,6 +2,7 @@ package com.nabdaldhikr.app
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -31,16 +32,27 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(
-                android.graphics.Color.parseColor("#12432E")
-            )
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
         )
-        
+
         setContent {
             val context = LocalContext.current
             val settingsViewModel: SettingsViewModel = viewModel()
             val isDarkMode by settingsViewModel.isDarkMode.collectAsState()
             val fontScale by settingsViewModel.fontScale.collectAsState()
+
+            SideEffect {
+                val barStyle = if (isDarkMode) {
+                    SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                }
+                enableEdgeToEdge(
+                    statusBarStyle = barStyle,
+                    navigationBarStyle = barStyle
+                )
+            }
 
             val currentDensity = LocalDensity.current
             val scaledDensity = remember(currentDensity, fontScale) {
@@ -49,7 +61,6 @@ class MainActivity : ComponentActivity() {
 
             var updateInfo by remember { mutableStateOf<UpdateInfo?>(null) }
 
-            // Notification permission request for Android 13+ (POST_NOTIFICATIONS)
             val notificationLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) { isGranted ->
@@ -70,7 +81,6 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Automatic In-App Update Check on App Launch (graceful background check)
             LaunchedEffect(Unit) {
                 kotlinx.coroutines.delay(1500)
                 val state = AppUpdateManager.checkForUpdate()
@@ -78,8 +88,7 @@ class MainActivity : ComponentActivity() {
                     updateInfo = state.info
                 }
             }
-            
-            // فرض اتجاه النص من اليمين لليسار (عربي) وتطبيق مقياس الخط الشامل على كافة الشاشات
+
             CompositionLocalProvider(
                 LocalLayoutDirection provides LayoutDirection.Rtl,
                 LocalDensity provides scaledDensity
@@ -87,7 +96,6 @@ class MainActivity : ComponentActivity() {
                 NabdAlDhikrTheme(isDarkTheme = isDarkMode) {
                     AppNavigation(settingsViewModel = settingsViewModel)
 
-                    // Render Update Dialog if update is found
                     updateInfo?.let { info ->
                         AppUpdateDialog(
                             updateInfo = info,

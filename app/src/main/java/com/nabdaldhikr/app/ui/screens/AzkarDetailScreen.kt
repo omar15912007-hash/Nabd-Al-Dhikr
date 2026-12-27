@@ -6,11 +6,13 @@ import android.content.Context
 import android.content.Intent
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
-import androidx.compose.animation.*
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -31,8 +33,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,10 +45,12 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.navigation.NavController
-import com.nabdaldhikr.app.ui.components.DhikrAiBottomSheet
 import com.nabdaldhikr.app.ui.components.GoldDivider
-import com.nabdaldhikr.app.ui.theme.*
-import com.nabdaldhikr.app.viewmodel.AiAssistantViewModel
+import com.nabdaldhikr.app.ui.components.SubtleTopHairline
+import com.nabdaldhikr.app.ui.theme.AmiriFontFamily
+import com.nabdaldhikr.app.ui.theme.AppIcons
+import com.nabdaldhikr.app.ui.theme.NabdTheme
+import com.nabdaldhikr.app.ui.theme.PlexArabicFontFamily
 import com.nabdaldhikr.app.viewmodel.AzkarViewModel
 import com.nabdaldhikr.app.viewmodel.SettingsViewModel
 import kotlinx.coroutines.delay
@@ -61,11 +63,10 @@ fun AzkarDetailScreen(
     initialIndex: Int,
     navController: NavController,
     azkarViewModel: AzkarViewModel,
-    settingsViewModel: SettingsViewModel,
-    aiViewModel: AiAssistantViewModel
+    settingsViewModel: SettingsViewModel
 ) {
+    val colors = NabdTheme.colors
     val category = azkarViewModel.getCategory(categoryId) ?: return
-    val allCategories by azkarViewModel.categories.collectAsState()
     var currentIndex by remember {
         mutableIntStateOf(initialIndex.coerceIn(0, category.azkarList.lastIndex))
     }
@@ -81,20 +82,16 @@ fun AzkarDetailScreen(
     val view = LocalView.current
     val coroutineScope = rememberCoroutineScope()
 
-    // تحكم سريع بحجم الخط المباشر وحالة نافذة المساعد الذكي
     var fontScaleDelta by remember { mutableFloatStateOf(0f) }
     var showCompletionDialog by remember { mutableStateOf(false) }
-    var showAiSheet by remember { mutableStateOf(false) }
 
-    // تأثير النبض للزر
     var buttonScale by remember { mutableFloatStateOf(1f) }
     val animatedButtonScale by animateFloatAsState(
         targetValue = buttonScale,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow),
-        label = "ButtonScale"
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "CounterButtonScale"
     )
 
-    // دالة الانتقال للذكر التالي
     val moveToNext: () -> Unit = {
         if (currentIndex < category.azkarList.lastIndex) {
             currentIndex++
@@ -103,17 +100,15 @@ fun AzkarDetailScreen(
         }
     }
 
-    // دالة الانتقال للذكر السابق
     val moveToPrevious: () -> Unit = {
         if (currentIndex > 0) {
             currentIndex--
         }
     }
 
-    // دالة النقر لاحتساب التكرار مع ميزة الانتقال التلقائي الذكي
     val handleTap: () -> Unit = {
         if (!isCompleted) {
-            buttonScale = 1.15f
+            buttonScale = 0.93f
             azkarViewModel.incrementCount(categoryId, currentAzkar.id)
             if (vibrationEnabled) {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -121,13 +116,13 @@ fun AzkarDetailScreen(
 
             if (remaining - 1 <= 0) {
                 coroutineScope.launch {
-                    delay(380)
+                    delay(340)
                     buttonScale = 1f
                     moveToNext()
                 }
             } else {
                 coroutineScope.launch {
-                    delay(120)
+                    delay(110)
                     buttonScale = 1f
                 }
             }
@@ -137,158 +132,177 @@ fun AzkarDetailScreen(
     }
 
     Scaffold(
-        containerColor = ScreenBg,
+        containerColor = colors.bg,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "${currentIndex + 1} / ${category.azkarList.size}",
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = PrimaryGold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "رجوع",
-                            tint = TextPrimary
-                        )
-                    }
-                },
-                actions = {
-                    // أيقونة الذكاء الاصطناعي الذهبية (✨) لفتح نافذة الشرح ومعاني الكلمات والأسئلة المقترحة
-                    IconButton(onClick = { showAiSheet = true }) {
-                        Icon(
-                            imageVector = AppIcons.AutoAwesome,
-                            contentDescription = "المساعد الذكي للذكر",
-                            tint = PrimaryGold
-                        )
-                    }
-
-                    // زر تكبير الخط A+
-                    IconButton(onClick = {
-                        if (fontScaleDelta < 8f) fontScaleDelta += 2f
-                    }) {
-                        Text(
-                            text = "A+",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (fontScaleDelta < 8f) PrimaryGold else TextSecondary.copy(alpha = 0.5f)
-                        )
-                    }
-
-                    // زر تصغير الخط A-
-                    IconButton(onClick = {
-                        if (fontScaleDelta > -4f) fontScaleDelta -= 2f
-                    }) {
-                        Text(
-                            text = "A-",
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (fontScaleDelta > -4f) PrimaryGold else TextSecondary.copy(alpha = 0.5f)
-                        )
-                    }
-
-                    // زر النسخ الفوري للحافظة
-                    IconButton(onClick = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        val clip = ClipData.newPlainText(
-                            "ذكر نبض الذكر",
-                            "${currentAzkar.text}\n\n[المصدر: ${currentAzkar.source}]"
-                        )
-                        clipboard.setPrimaryClip(clip)
-                        Toast.makeText(context, "تم نسخ الذكر بنجاح ✨", Toast.LENGTH_SHORT).show()
-                    }) {
-                        Icon(
-                            imageVector = AppIcons.ContentCopy,
-                            contentDescription = "نسخ",
-                            tint = TextSecondary
-                        )
-                    }
-
-                    // زر المشاركة
-                    IconButton(onClick = {
-                        val shareIntent = Intent().apply {
-                            action = Intent.ACTION_SEND
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                "✨ من تطبيق نبض الذكر ✨\n\n${currentAzkar.text}\n\n📖 المصدر: ${currentAzkar.source}\n${if (currentAzkar.virtue.isNotBlank()) "🌟 الفضل: ${currentAzkar.virtue}" else ""}"
+            Column(modifier = Modifier.background(colors.bg)) {
+                CenterAlignedTopAppBar(
+                    title = {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = category.nameAr,
+                                fontFamily = PlexArabicFontFamily,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.inkPrimary
                             )
-                            type = "text/plain"
+                            Text(
+                                text = "${currentIndex + 1} من ${category.azkarList.size}",
+                                fontFamily = PlexArabicFontFamily,
+                                fontSize = 11.5.sp,
+                                color = colors.inkMuted
+                            )
                         }
-                        context.startActivity(Intent.createChooser(shareIntent, "مشاركة الذكر عبر"))
-                    }) {
-                        Icon(
-                            imageVector = Icons.Filled.Share,
-                            contentDescription = "مشاركة",
-                            tint = TextSecondary
-                        )
-                    }
-
-                    // زر المفضلة
-                    IconButton(onClick = {
-                        azkarViewModel.toggleFavorite(categoryId, currentAzkar.id)
-                    }) {
-                        Icon(
-                            imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
-                            contentDescription = "المفضلة",
-                            tint = if (isFavorite) PrimaryGold else TextSecondary
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = HeaderBg
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "رجوع",
+                                tint = colors.inkPrimary
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { azkarViewModel.toggleFavorite(categoryId, currentAzkar.id) }) {
+                            Icon(
+                                imageVector = if (isFavorite) Icons.Filled.Favorite else Icons.Outlined.FavoriteBorder,
+                                contentDescription = "المفضلة",
+                                tint = if (isFavorite) colors.gold else colors.inkSecondary,
+                                modifier = Modifier.size(21.dp)
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = colors.bg)
                 )
-            )
+                SubtleTopHairline(color = colors.border)
+            }
         },
         bottomBar = {
-            // شريط تنقل سفلي بين الأذكار
             Surface(
-                color = HeaderBg,
-                border = BorderStroke(1.dp, CardBorder)
+                color = colors.bgElevated,
+                border = BorderStroke(0.8.dp, colors.border)
             ) {
-                Row(
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    // الزر السابق
-                    TextButton(
-                        onClick = moveToPrevious,
-                        enabled = currentIndex > 0,
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = PrimaryGold,
-                            disabledContentColor = TextSecondary.copy(alpha = 0.3f)
+                    if (!isCompleted) {
+                        Text(
+                            text = "انقر في أي مكان للعد",
+                            fontFamily = PlexArabicFontFamily,
+                            fontSize = 11.sp,
+                            color = colors.inkMuted
                         )
-                    ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("السابق", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(6.dp))
                     }
 
-                    // مؤشر التقدم
-                    Text(
-                        text = "${currentIndex + 1} من ${category.azkarList.size}",
-                        fontSize = 13.sp,
-                        color = TextSecondary
-                    )
-
-                    // الزر التالي
-                    TextButton(
-                        onClick = moveToNext,
-                        colors = ButtonDefaults.textButtonColors(contentColor = PrimaryGold)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (currentIndex < category.azkarList.lastIndex) "التالي" else "إنهاء",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(18.dp))
+                        TextButton(
+                            onClick = moveToPrevious,
+                            enabled = currentIndex > 0,
+                            colors = ButtonDefaults.textButtonColors(
+                                contentColor = colors.inkPrimary,
+                                disabledContentColor = colors.inkMuted.copy(alpha = 0.45f)
+                            )
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "السابق",
+                                fontFamily = PlexArabicFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp
+                            )
+                        }
+
+                        // العداد الدائري المثبت دائماً في الأسفل لسهولة الإبهام
+                        val progressFraction = if (currentAzkar.repetition > 0) {
+                            ((currentAzkar.repetition - remaining).toFloat() / currentAzkar.repetition.toFloat()).coerceIn(0f, 1f)
+                        } else 1f
+
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(74.dp)
+                                .graphicsLayer {
+                                    scaleX = animatedButtonScale
+                                    scaleY = animatedButtonScale
+                                }
+                                .clip(CircleShape)
+                                .clickable(onClick = handleTap)
+                        ) {
+                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                val arcStroke = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round)
+                                drawArc(
+                                    color = colors.track,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f,
+                                    useCenter = false,
+                                    style = arcStroke
+                                )
+                                drawArc(
+                                    color = if (isCompleted) colors.completed else colors.gold,
+                                    startAngle = -90f,
+                                    sweepAngle = 360f * progressFraction,
+                                    useCenter = false,
+                                    style = arcStroke
+                                )
+                            }
+
+                            Surface(
+                                shape = CircleShape,
+                                color = if (isCompleted) colors.completed else colors.gold,
+                                modifier = Modifier.size(62.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    if (isCompleted) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Check,
+                                            contentDescription = "مكتمل",
+                                            tint = colors.onGold,
+                                            modifier = Modifier.size(28.dp)
+                                        )
+                                    } else {
+                                        Text(
+                                            text = remaining.toString(),
+                                            fontFamily = PlexArabicFontFamily,
+                                            fontSize = 24.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.onGold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+
+                        TextButton(
+                            onClick = moveToNext,
+                            colors = ButtonDefaults.textButtonColors(contentColor = colors.gold)
+                        ) {
+                            Text(
+                                text = if (currentIndex < category.azkarList.lastIndex) "التالي" else "إنهاء",
+                                fontFamily = PlexArabicFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -297,64 +311,65 @@ fun AzkarDetailScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ScreenGradient)
+                .background(colors.bg)
                 .padding(padding)
                 .clickable(
                     interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) {
-                    handleTap()
-                }
-                .padding(horizontal = 20.dp, vertical = 14.dp)
-                .verticalScroll(rememberScrollState()),
+                    indication = null,
+                    onClick = handleTap
+                )
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 22.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // نص الذكر مع حجم الخط التفاعلي
             Text(
                 text = currentAzkar.text,
-                fontSize = (24 + fontScaleDelta).sp,
-                fontWeight = FontWeight.Bold,
+                fontFamily = AmiriFontFamily,
+                fontSize = (25 + fontScaleDelta).sp,
+                fontWeight = FontWeight.Normal,
                 textAlign = TextAlign.Center,
-                lineHeight = (44 + fontScaleDelta * 1.5).sp,
-                color = TextPrimary,
+                lineHeight = (48 + fontScaleDelta * 1.8f).sp,
+                color = colors.inkPrimary,
+                letterSpacing = 0.sp,
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // فاصل ذهبي
+            Spacer(modifier = Modifier.height(26.dp))
             GoldDivider()
+            Spacer(modifier = Modifier.height(24.dp))
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            // فضل الذكر
             if (currentAzkar.virtue.isNotBlank()) {
-                Card(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = CardBg),
-                    border = BorderStroke(1.dp, PrimaryGold.copy(alpha = 0.25f)),
-                    shape = RoundedCornerShape(16.dp)
+                    shape = RoundedCornerShape(14.dp),
+                    color = colors.surface,
+                    border = BorderStroke(0.8.dp, colors.border)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(CardGradient)
-                            .padding(16.dp)
-                    ) {
-                        Column {
+                    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+                        Box(
+                            modifier = Modifier
+                                .width(3.dp)
+                                .fillMaxHeight()
+                                .background(colors.gold)
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Text(
-                                text = "الفضل والأجر:",
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryGold,
-                                fontSize = 15.sp
+                                text = "الفضل والأجر",
+                                fontFamily = PlexArabicFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.gold,
+                                fontSize = 13.sp
                             )
-                            Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = currentAzkar.virtue,
-                                fontSize = (14 + (fontScaleDelta * 0.5f)).sp,
-                                color = TextPrimary,
+                                fontFamily = PlexArabicFontFamily,
+                                fontSize = (13.5f + fontScaleDelta * 0.4f).sp,
+                                color = colors.inkPrimary,
                                 lineHeight = 23.sp
                             )
                         }
@@ -363,11 +378,11 @@ fun AzkarDetailScreen(
                 Spacer(modifier = Modifier.height(18.dp))
             }
 
-            // مصدر الحديث
             Text(
                 text = "المصدر: ${currentAzkar.source}",
-                fontSize = 12.sp,
-                color = PrimaryGold,
+                fontFamily = PlexArabicFontFamily,
+                fontSize = 12.5.sp,
+                color = colors.goldMuted,
                 textAlign = TextAlign.Center
             )
 
@@ -375,112 +390,73 @@ fun AzkarDetailScreen(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "رقم الحديث: ${currentAzkar.hadithNumber}",
+                    fontFamily = PlexArabicFontFamily,
                     fontSize = 12.sp,
-                    color = TextSecondary,
+                    color = colors.inkMuted,
                     textAlign = TextAlign.Center
                 )
             }
 
-            Spacer(modifier = Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(18.dp))
 
-            // زر احتساب التكرار الدائري التفاعلي
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(136.dp)
-                    .graphicsLayer {
-                        scaleX = animatedButtonScale
-                        scaleY = animatedButtonScale
-                    }
+            // شريط الأدوات الهادئ (تكبير/تصغير الخط، نسخ، مشاركة)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                val progressFraction = if (currentAzkar.repetition > 0) {
-                    (currentAzkar.repetition - remaining).toFloat() / currentAzkar.repetition.toFloat()
-                } else 1f
-
-                Canvas(modifier = Modifier.size(136.dp)) {
-                    val arcStroke = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round)
-                    drawArc(
-                        color = ProgressTrack,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = arcStroke
-                    )
-                    drawArc(
-                        color = if (isCompleted) CompletedGreen else PrimaryGold,
-                        startAngle = -90f,
-                        sweepAngle = 360f * progressFraction,
-                        useCenter = false,
-                        style = arcStroke
-                    )
-                }
-
-                Surface(
-                    shape = CircleShape,
-                    color = if (isCompleted) CompletedGreen else PrimaryGold,
-                    modifier = Modifier
-                        .size(118.dp)
-                        .shadow(14.dp, CircleShape, spotColor = if (isCompleted) CompletedGreen else PrimaryGold)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (isCompleted) {
-                            Icon(
-                                imageVector = Icons.Filled.Check,
-                                contentDescription = "مكتمل",
-                                tint = ScreenBg,
-                                modifier = Modifier.size(54.dp)
-                            )
-                        } else {
-                            Text(
-                                text = remaining.toString(),
-                                fontSize = 44.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = ScreenBg
-                            )
-                        }
+                QuietToolPill(
+                    label = "A+",
+                    enabled = fontScaleDelta < 8f,
+                    onClick = { if (fontScaleDelta < 8f) fontScaleDelta += 2f }
+                )
+                QuietToolPill(
+                    label = "A-",
+                    enabled = fontScaleDelta > -4f,
+                    onClick = { if (fontScaleDelta > -4f) fontScaleDelta -= 2f }
+                )
+                QuietToolPill(
+                    label = "نسخ",
+                    icon = AppIcons.ContentCopy,
+                    onClick = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = ClipData.newPlainText(
+                            "ذكر نبض الذكر",
+                            "${currentAzkar.text}\n\n[المصدر: ${currentAzkar.source}]"
+                        )
+                        clipboard.setPrimaryClip(clip)
+                        Toast.makeText(context, "تم نسخ الذكر", Toast.LENGTH_SHORT).show()
                     }
-                }
+                )
+                QuietToolPill(
+                    label = "مشاركة",
+                    icon = Icons.Filled.Share,
+                    onClick = {
+                        val shareIntent = Intent().apply {
+                            action = Intent.ACTION_SEND
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "من تطبيق نبض الذكر\n\n${currentAzkar.text}\n\nالمصدر: ${currentAzkar.source}\n${if (currentAzkar.virtue.isNotBlank()) "الفضل: ${currentAzkar.virtue}" else ""}"
+                            )
+                            type = "text/plain"
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "مشاركة الذكر عبر"))
+                    }
+                )
             }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Text(
-                text = if (isCompleted) "تقبل الله طاعتكم ✨ (انقر للمتابعة)" else "انقر في أي مكان لاحتساب التكرار",
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (isCompleted) CompletedGreen else TextSecondary
-            )
 
             Spacer(modifier = Modifier.height(24.dp))
         }
     }
 
-    // نافذة المساعد الذكي للذكر (شرح ميسر + معاني الكلمات + أسئلة مقترحة)
-    if (showAiSheet) {
-        DhikrAiBottomSheet(
-            categoryId = categoryId,
-            categoryName = category.nameAr,
-            azkar = currentAzkar,
-            allCategories = allCategories,
-            aiViewModel = aiViewModel,
-            onOpenNabdAiChat = {
-                showAiSheet = false
-                navController.navigate("nabd_ai")
-            },
-            onDismiss = { showAiSheet = false }
-        )
-    }
-
-    // نافذة الاحتفال بإتمام الورد
     if (showCompletionDialog) {
         Dialog(
             onDismissRequest = { showCompletionDialog = false },
             properties = DialogProperties(dismissOnClickOutside = false)
         ) {
-            Card(
-                shape = RoundedCornerShape(24.dp),
-                colors = CardDefaults.cardColors(containerColor = CardBg),
-                border = BorderStroke(1.dp, PrimaryGold),
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = colors.surfaceElevated,
+                border = BorderStroke(1.dp, colors.borderGold),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -491,30 +467,39 @@ fun AzkarDetailScreen(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(64.dp)
+                            .size(56.dp)
                             .clip(CircleShape)
-                            .background(HeaderBg),
+                            .background(colors.completedSoft)
+                            .border(1.dp, colors.completed.copy(alpha = 0.5f), CircleShape),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(text = "🎉", fontSize = 32.sp)
+                        Icon(
+                            imageVector = Icons.Filled.Check,
+                            contentDescription = "مكتمل",
+                            tint = colors.completed,
+                            modifier = Modifier.size(28.dp)
+                        )
                     }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
                     Text(
                         text = "الحمد لله رب العالمين",
-                        fontSize = 20.sp,
+                        fontFamily = AmiriFontFamily,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
-                        color = PrimaryGold,
-                        textAlign = TextAlign.Center
+                        color = colors.gold,
+                        textAlign = TextAlign.Center,
+                        letterSpacing = 0.sp
                     )
 
                     Spacer(modifier = Modifier.height(8.dp))
 
                     Text(
-                        text = "أتممت جميع أذكار «${category.nameAr}» بنجاح.\nتقبل الله طاعتكم ورزقكم بركتها.",
+                        text = "أتممت جميع أذكار «${category.nameAr}».\nتقبل الله طاعتكم ورزقكم بركتها.",
+                        fontFamily = PlexArabicFontFamily,
                         fontSize = 14.sp,
-                        color = TextPrimary,
+                        color = colors.inkSecondary,
                         textAlign = TextAlign.Center,
                         lineHeight = 22.sp
                     )
@@ -533,11 +518,16 @@ fun AzkarDetailScreen(
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, PrimaryGold)
+                            border = BorderStroke(0.8.dp, colors.borderGold)
                         ) {
-                            Icon(Icons.Default.Refresh, contentDescription = null, tint = PrimaryGold, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("إعادة", color = PrimaryGold, fontSize = 13.sp)
+                            Icon(Icons.Default.Refresh, contentDescription = null, tint = colors.gold, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "إعادة",
+                                fontFamily = PlexArabicFontFamily,
+                                color = colors.gold,
+                                fontSize = 13.5.sp
+                            )
                         }
 
                         Button(
@@ -547,13 +537,61 @@ fun AzkarDetailScreen(
                             },
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = PrimaryGold, contentColor = Color.Black)
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.gold,
+                                contentColor = colors.onGold
+                            )
                         ) {
-                            Text("تم", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            Text(
+                                text = "تم",
+                                fontFamily = PlexArabicFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.5.sp
+                            )
                         }
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun QuietToolPill(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    enabled: Boolean = true,
+    onClick: () -> Unit
+) {
+    val colors = NabdTheme.colors
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = colors.surface,
+        border = BorderStroke(0.8.dp, colors.border),
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(enabled = enabled, onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            if (icon != null) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (enabled) colors.inkSecondary else colors.inkMuted.copy(alpha = 0.5f),
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Text(
+                text = label,
+                fontFamily = PlexArabicFontFamily,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (enabled) colors.inkSecondary else colors.inkMuted.copy(alpha = 0.5f)
+            )
         }
     }
 }
