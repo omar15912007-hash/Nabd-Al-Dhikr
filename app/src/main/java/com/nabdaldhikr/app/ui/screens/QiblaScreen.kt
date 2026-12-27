@@ -23,31 +23,26 @@ import android.location.Geocoder
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import android.view.Surface
 import android.view.TextureView
+import android.view.WindowManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.google.android.gms.location.LocationServices
-import com.google.android.gms.location.Priority
-import com.google.android.gms.tasks.CancellationTokenSource
-import com.nabdaldhikr.app.util.QiblaMathUtils
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -60,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -69,6 +63,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -77,9 +73,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
-import com.nabdaldhikr.app.ui.theme.*
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
+import com.nabdaldhikr.app.data.LocationPreferences
+import com.nabdaldhikr.app.ui.components.SubtleTopHairline
+import com.nabdaldhikr.app.ui.theme.AmiriFontFamily
+import com.nabdaldhikr.app.ui.theme.AppIcons
+import com.nabdaldhikr.app.ui.theme.NabdPalette
+import com.nabdaldhikr.app.ui.theme.NabdTheme
+import com.nabdaldhikr.app.ui.theme.PlexArabicFontFamily
+import com.nabdaldhikr.app.util.QiblaHeadingFusion
+import com.nabdaldhikr.app.util.QiblaMathUtils
+import com.nabdaldhikr.app.util.SolarAstronomyUtils
+import com.nabdaldhikr.app.util.SunPosition
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -100,14 +113,15 @@ fun QiblaScreen(
     navController: NavController,
     vibrationEnabled: Boolean = true
 ) {
+    val colors = NabdTheme.colors
     val context = LocalContext.current
     val view = LocalView.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val qiblaPrefs = remember(context) {
         context.getSharedPreferences(QIBLA_PREFS_NAME, Context.MODE_PRIVATE)
     }
 
-    // استرجاع آخر موقع حقيقي محفوظ فوراً (مفيد داخل المساجد أو بدون إنترنت، ويُحدّث تلقائياً فور التقاط GPS)
     val cachedLat = remember(qiblaPrefs) {
         if (qiblaPrefs.contains(KEY_LAST_LAT)) java.lang.Double.longBitsToDouble(qiblaPrefs.getLong(KEY_LAST_LAT, 0L)) else Double.NaN
     }
@@ -120,25 +134,25 @@ fun QiblaScreen(
     val cachedCity = remember(qiblaPrefs) { qiblaPrefs.getString(KEY_LAST_CITY, null) }
     val hasCachedCoords = !cachedLat.isNaN() && !cachedLon.isNaN()
 
-    // حالة الموقع الجغرافي الدقيق (بدون عرض قبلة وهمية قبل التقاط موقع حقيقي)
     var userLat by remember { mutableDoubleStateOf(if (hasCachedCoords) cachedLat else 0.0) }
     var userLon by remember { mutableDoubleStateOf(if (hasCachedCoords) cachedLon else 0.0) }
     var userAlt by remember { mutableDoubleStateOf(if (hasCachedCoords) cachedAlt else 0.0) }
     var hasValidLocation by remember { mutableStateOf(hasCachedCoords) }
     var accuracyMeters by remember { mutableFloatStateOf(0f) }
+    var lastGpsFixTimeMs by remember { mutableLongStateOf(0L) }
+    var lastGpsAccuracy by remember { mutableFloatStateOf(Float.MAX_VALUE) }
     var locationSource by remember {
-        mutableStateOf(if (hasCachedCoords) "آخر موقع محفوظ (جاري التحديث...)" else "جاري تحديد موقعك الدقيق...")
+        mutableStateOf(if (hasCachedCoords) "آخر موقع محفوظ" else "جاري تحديد الموقع...")
     }
     var cityName by remember { mutableStateOf(cachedCity ?: "تحديد الموقع...") }
     var isGpsEnabled by remember { mutableStateOf(true) }
     var hasLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+                ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         )
     }
 
-    // حالة وضع الكاميرا (AR بالكاميرا افتراضياً فور منح الصلاحية)
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -147,17 +161,17 @@ fun QiblaScreen(
     var isArMode by remember { mutableStateOf(hasCameraPermission) }
     var cameraHorizontalFov by remember { mutableFloatStateOf(55f) }
 
-    // قراءات الحساسات (البوصلة الدقيقة + ارتفاع عدسة الكاميرا + كشف التداخل المغناطيسي)
+    // قراءات الدمج الذكي للمستشعرات (TYPE_ROTATION_VECTOR + TYPE_GRAVITY + TYPE_MAGNETIC_FIELD)
     var smoothAzimuth by remember { mutableFloatStateOf(0f) }
     var hasAzimuthFix by remember { mutableStateOf(false) }
     var smoothElevation by remember { mutableFloatStateOf(0f) }
     var smoothPitch by remember { mutableFloatStateOf(0f) }
     var smoothRoll by remember { mutableFloatStateOf(0f) }
-    var sensorAccuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_HIGH) }
+    var magAccuracy by remember { mutableIntStateOf(SensorManager.SENSOR_STATUS_ACCURACY_HIGH) }
     var isMagneticInterfered by remember { mutableStateOf(false) }
+    var fusionSourceLabel by remember { mutableStateOf("جاري معايرة المستشعرات...") }
     var hasSensor by remember { mutableStateOf(true) }
 
-    // حساب الانحراف المغناطيسي مرة واحدة عند تحديث الموقع (صفر تخصيص داخل 60fps)
     val magneticDeclination = remember(userLat, userLon, userAlt, hasValidLocation) {
         if (!hasValidLocation) 0f
         else try {
@@ -172,7 +186,6 @@ fun QiblaScreen(
         }
     }
 
-    // حساب زاوية القبلة والمسافة إلى الكعبة المشرفة
     val qiblaBearing = remember(userLat, userLon, hasValidLocation) {
         if (hasValidLocation) QiblaMathUtils.calculateQiblaBearing(userLat, userLon) else 0f
     }
@@ -180,18 +193,28 @@ fun QiblaScreen(
         if (hasValidLocation) QiblaMathUtils.calculateDistanceToKaabaKm(userLat, userLon) else 0.0
     }
 
-    // فرق الزاوية الدائري الأقصر (-180 إلى +180)
-    // موجب = القبلة على اليمين، سالب = القبلة على اليسار
+    // تحديث موقع الشمس الفلكي كل 30 ثانية للتأكيد البصري المستقل تماماً عن المغناطيسية
+    var sunClockTick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000L)
+            sunClockTick = System.currentTimeMillis()
+        }
+    }
+    val sunPosition: SunPosition? = remember(userLat, userLon, hasValidLocation, sunClockTick) {
+        if (!hasValidLocation) null
+        else SolarAstronomyUtils.calculateSunPosition(userLat, userLon, sunClockTick)
+    }
+
     val angleDelta = remember(smoothAzimuth, qiblaBearing) {
         QiblaMathUtils.calculateShortestAngleDelta(smoothAzimuth, qiblaBearing)
     }
     val absDelta = abs(angleDelta)
     val isAligned = hasValidLocation && hasAzimuthFix && absDelta <= 2.5f
     val needsCalibration = isMagneticInterfered ||
-        sensorAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW ||
-        sensorAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE
+        magAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_LOW ||
+        magAccuracy == SensorManager.SENSOR_STATUS_UNRELIABLE
 
-    // اهتزاز عند التطابق مع اتجاه القبلة
     var wasAligned by remember { mutableStateOf(false) }
     LaunchedEffect(isAligned) {
         if (isAligned && !wasAligned && vibrationEnabled) {
@@ -200,7 +223,6 @@ fun QiblaScreen(
         wasAligned = isAligned
     }
 
-    // جلب اسم المدينة عبر الإنترنت (Geocoder أو IP Fallback)
     fun resolvePlaceName(lat: Double, lon: Double) {
         scope.launch(Dispatchers.IO) {
             try {
@@ -215,6 +237,7 @@ fun QiblaScreen(
                     val label = listOf(locality, country).filter { it.isNotBlank() }.joinToString("، ")
                     if (label.isNotBlank()) {
                         qiblaPrefs.edit().putString(KEY_LAST_CITY, label).apply()
+                        LocationPreferences.saveCityName(context, label)
                         withContext(Dispatchers.Main) { cityName = label }
                         return@launch
                     }
@@ -223,7 +246,6 @@ fun QiblaScreen(
         }
     }
 
-    // تحديد الموقع عبر الإنترنت في حال ضعف الـ GPS داخل المباني
     fun fetchNetworkIpLocationIfNeeded() {
         scope.launch(Dispatchers.IO) {
             try {
@@ -248,6 +270,7 @@ fun QiblaScreen(
                                     locationSource = "تحديد عبر الشبكة"
                                     val label = listOf(city, country).filter { it.isNotBlank() }.joinToString("، ")
                                     if (label.isNotBlank()) cityName = label
+                                    LocationPreferences.saveLocation(context, lat, lon, 0.0, label.ifBlank { null })
                                 }
                             }
                         }
@@ -255,7 +278,7 @@ fun QiblaScreen(
                 }
             } catch (_: Exception) {
                 withContext(Dispatchers.Main) {
-                    if (cityName == "تحديد الموقع...") {
+                    if (cityName == "تحديد الموقع..." && hasValidLocation) {
                         cityName = String.format(Locale.US, "%.3f° N, %.3f° E", userLat, userLon)
                     }
                 }
@@ -265,7 +288,17 @@ fun QiblaScreen(
 
     val fusedLocationClient = remember(context) { LocationServices.getFusedLocationProviderClient(context) }
 
-    fun applyPreciseLocation(loc: Location, labelPrefix: String) {
+    fun applyPreciseLocation(loc: Location, labelPrefix: String, isGpsProvider: Boolean) {
+        val nowMs = SystemClock.elapsedRealtime()
+        // منع موقع الشبكة التقريبي من استبدال قراءة GPS حديثة ودقيقة
+        if (!isGpsProvider && (nowMs - lastGpsFixTimeMs) < 45_000L && loc.accuracy > lastGpsAccuracy) {
+            return
+        }
+        if (isGpsProvider) {
+            lastGpsFixTimeMs = nowMs
+            lastGpsAccuracy = loc.accuracy
+        }
+
         userLat = loc.latitude
         userLon = loc.longitude
         userAlt = loc.altitude
@@ -277,35 +310,34 @@ fun QiblaScreen(
             .putLong(KEY_LAST_LON, java.lang.Double.doubleToRawLongBits(loc.longitude))
             .putLong(KEY_LAST_ALT, java.lang.Double.doubleToRawLongBits(loc.altitude))
             .apply()
+        LocationPreferences.saveLocation(context, loc.latitude, loc.longitude, loc.altitude, null)
         if (cityName == "تحديد الموقع...") {
             cityName = String.format(Locale.US, "%.4f°, %.4f°", userLat, userLon)
         }
         resolvePlaceName(loc.latitude, loc.longitude)
     }
 
-    // تحديث الموقع الدقيق عبر FusedLocationProviderClient (PRIORITY_HIGH_ACCURACY) + LocationManager
     @SuppressLint("MissingPermission")
     fun refreshLocation() {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val gpsOn = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
-        val netOn = lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
-        isGpsEnabled = gpsOn || netOn
+        isGpsEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
 
         if (!hasLocationPermission) {
             fetchNetworkIpLocationIfNeeded()
             return
         }
 
-        // 1. طلب قراءة فورية عالية الدقة من Google FusedLocationProviderClient
         val cts = CancellationTokenSource()
         fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token)
             .addOnSuccessListener { fresh ->
                 if (fresh != null) {
-                    applyPreciseLocation(fresh, "GPS عالي الدقة")
+                    val isGps = fresh.provider == LocationManager.GPS_PROVIDER || fresh.accuracy <= 25f
+                    applyPreciseLocation(fresh, if (isGps) "GPS عالي الدقة" else "موقع دقيق", isGps)
                 } else {
                     fusedLocationClient.lastLocation.addOnSuccessListener { cached ->
                         if (cached != null) {
-                            applyPreciseLocation(cached, "GPS دقيق")
+                            applyPreciseLocation(cached, "GPS دقيق", cached.provider == LocationManager.GPS_PROVIDER)
                         } else if (!hasValidLocation) {
                             fetchNetworkIpLocationIfNeeded()
                         }
@@ -315,27 +347,6 @@ fun QiblaScreen(
             .addOnFailureListener {
                 if (!hasValidLocation) fetchNetworkIpLocationIfNeeded()
             }
-
-        // 2. قراءة فورية من أفضل آخر موقع متاح لتسريع العرض الأولي
-        val providers = listOf(
-            LocationManager.GPS_PROVIDER,
-            LocationManager.NETWORK_PROVIDER,
-            LocationManager.PASSIVE_PROVIDER
-        )
-        var bestLoc: Location? = null
-        for (p in providers) {
-            try {
-                val loc = lm.getLastKnownLocation(p) ?: continue
-                if (bestLoc == null || loc.accuracy < bestLoc.accuracy || loc.time > bestLoc.time + 60_000) {
-                    bestLoc = loc
-                }
-            } catch (_: Exception) {}
-        }
-
-        if (bestLoc != null && !hasValidLocation) {
-            val tag = if (bestLoc.provider == LocationManager.GPS_PROVIDER) "GPS دقيق" else "موقع الشبكة"
-            applyPreciseLocation(bestLoc, tag)
-        }
     }
 
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -362,7 +373,6 @@ fun QiblaScreen(
         if (granted) isArMode = true
     }
 
-    // طلب الصلاحيات دفعة واحدة عند فتح الشاشة (الموقع + الكاميرا) لمنع إلغاء أندرويد للطلب الثاني
     LaunchedEffect(Unit) {
         val missingPermissions = buildList {
             if (!hasLocationPermission) {
@@ -373,21 +383,18 @@ fun QiblaScreen(
                 add(Manifest.permission.CAMERA)
             }
         }
-        if (hasLocationPermission) {
-            refreshLocation()
-        }
+        if (hasLocationPermission) refreshLocation()
         if (missingPermissions.isNotEmpty()) {
             locationPermissionLauncher.launch(missingPermissions.toTypedArray())
         }
     }
 
-    // الاستماع المستمر لتحديثات الموقع (GPS + Network)
     DisposableEffect(hasLocationPermission) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val listener = object : LocationListener {
             override fun onLocationChanged(location: Location) {
-                val tag = if (location.provider == LocationManager.GPS_PROVIDER) "GPS مباشر" else "الشبكة المباشرة"
-                applyPreciseLocation(location, tag)
+                val isGps = location.provider == LocationManager.GPS_PROVIDER
+                applyPreciseLocation(location, if (isGps) "GPS مباشر" else "الشبكة المباشرة", isGps)
             }
             @Deprecated("Deprecated in Java")
             override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
@@ -401,255 +408,293 @@ fun QiblaScreen(
                     lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 1f, listener, Looper.getMainLooper())
                 }
                 if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
-                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2000L, 2f, listener, Looper.getMainLooper())
+                    lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 2500L, 3f, listener, Looper.getMainLooper())
                 }
             } catch (_: SecurityException) {}
         }
 
         onDispose {
-            try {
-                lm.removeUpdates(listener)
-            } catch (_: Exception) {}
+            try { lm.removeUpdates(listener) } catch (_: Exception) {}
         }
     }
 
-    // الاستماع لحساسات الاتجاه والمجال المغناطيسي مع إسقاط متجهي عالمي (ENU) دقيق 100% بدون أي انقلاب 180°
-    // وكشف التداخل المغناطيسي (20..75 µT) وتصحيح الشمال الجغرافي الحقيقي (True North)
+    // إدارة المستشعرات مرتبطة بدورة حياة الشاشة (ON_RESUME / ON_PAUSE)
+    // مع دمج RV + Gravity + Magnetometer ومراقب الانجراف (Drift Watchdog) وإعادة تعيين المحاور لدوران الشاشة
     val latestDeclination by rememberUpdatedState(magneticDeclination)
     val latestArMode by rememberUpdatedState(isArMode)
 
-    DisposableEffect(Unit) {
+    DisposableEffect(lifecycleOwner) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
         val rotationSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
+        val gravitySensor = sensorManager.getDefaultSensor(Sensor.TYPE_GRAVITY)
         val accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val magSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
 
-        if (rotationSensor == null && (accelSensor == null || magSensor == null)) {
+        if (rotationSensor == null && ((gravitySensor == null && accelSensor == null) || magSensor == null)) {
             hasSensor = false
         }
 
-        val rotationMatrix = FloatArray(9)
+        val fusion = QiblaHeadingFusion()
+        val rvMatrix = FloatArray(9)
+        val magMatrix = FloatArray(9)
+        val remappedMatrix = FloatArray(9)
         val orientationAngles = FloatArray(3)
-        val gravity = FloatArray(3)
-        val geomagnetic = FloatArray(3)
+        val gravityVec = FloatArray(3)
+        val magVec = FloatArray(3)
         var hasGravity = false
         var hasMag = false
+        var lastRvHeading: Float? = null
+        var lastMagHeading: Float? = null
+        var lastFieldStrength = 0f
+        var localMagAccuracy = SensorManager.SENSOR_STATUS_ACCURACY_HIGH
+        var registered = false
+
+        fun applyDisplayRotation(source: FloatArray): FloatArray {
+            val rotation = getDisplayRotation(context)
+            return when (rotation) {
+                Surface.ROTATION_90 -> {
+                    SensorManager.remapCoordinateSystem(source, SensorManager.AXIS_Y, SensorManager.AXIS_MINUS_X, remappedMatrix)
+                    remappedMatrix
+                }
+                Surface.ROTATION_180 -> {
+                    SensorManager.remapCoordinateSystem(source, SensorManager.AXIS_MINUS_X, SensorManager.AXIS_MINUS_Y, remappedMatrix)
+                    remappedMatrix
+                }
+                Surface.ROTATION_270 -> {
+                    SensorManager.remapCoordinateSystem(source, SensorManager.AXIS_MINUS_Y, SensorManager.AXIS_X, remappedMatrix)
+                    remappedMatrix
+                }
+                else -> source
+            }
+        }
 
         val listener = object : SensorEventListener {
             override fun onSensorChanged(event: SensorEvent) {
-                var matrixReady = false
+                val nowMs = SystemClock.elapsedRealtime()
+                var activeMatrix: FloatArray? = null
+
                 when (event.sensor.type) {
                     Sensor.TYPE_ROTATION_VECTOR -> {
-                        if (event.accuracy != SensorManager.SENSOR_STATUS_NO_CONTACT) {
-                            sensorAccuracy = event.accuracy
-                        }
-                        SensorManager.getRotationMatrixFromVector(rotationMatrix, event.values)
-                        matrixReady = true
+                        SensorManager.getRotationMatrixFromVector(rvMatrix, event.values)
+                        val m = applyDisplayRotation(rvMatrix)
+                        lastRvHeading = QiblaMathUtils.extractHorizontalHeading(m, isCameraMode = latestArMode)
+                        activeMatrix = m
                     }
-                    Sensor.TYPE_ACCELEROMETER -> {
-                        lowPassFilter(event.values, gravity, 0.15f)
+                    Sensor.TYPE_GRAVITY -> {
+                        System.arraycopy(event.values, 0, gravityVec, 0, 3)
                         hasGravity = true
                     }
-                    Sensor.TYPE_MAGNETIC_FIELD -> {
-                        if (event.accuracy != SensorManager.SENSOR_STATUS_NO_CONTACT) {
-                            sensorAccuracy = event.accuracy
+                    Sensor.TYPE_ACCELEROMETER -> {
+                        if (gravitySensor == null) {
+                            lowPassFilter(event.values, gravityVec, 0.08f)
+                            hasGravity = true
                         }
-                        // كشف فوري للتداخل المغناطيسي (معادن أو مغناطيس جراب الهاتف)
+                    }
+                    Sensor.TYPE_MAGNETIC_FIELD -> {
+                        localMagAccuracy = event.accuracy
+                        magAccuracy = event.accuracy
                         val bx = event.values[0]
                         val by = event.values[1]
                         val bz = event.values[2]
-                        val fieldStrength = sqrt(bx * bx + by * by + bz * bz)
-                        isMagneticInterfered = QiblaMathUtils.isMagneticFieldInterfered(fieldStrength)
-
-                        lowPassFilter(event.values, geomagnetic, 0.15f)
+                        lastFieldStrength = sqrt(bx * bx + by * by + bz * bz)
+                        isMagneticInterfered = QiblaMathUtils.isMagneticFieldInterfered(lastFieldStrength)
+                        lowPassFilter(event.values, magVec, 0.14f)
                         hasMag = true
                     }
                 }
 
-                if (!matrixReady && rotationSensor == null && hasGravity && hasMag) {
-                    matrixReady = SensorManager.getRotationMatrix(rotationMatrix, null, gravity, geomagnetic)
-                }
-
-                if (matrixReady) {
-                    // استخراج زاوية الاتجاه الحقيقية عبر الإسقاط المتجهي المباشر (عدسة الكاميرا الخلفية -Z في AR)
-                    val magAzimuthDeg = QiblaMathUtils.extractHorizontalHeading(
-                        rotationMatrix = rotationMatrix,
-                        isCameraMode = latestArMode
-                    )
-                    val elevationDeg = QiblaMathUtils.extractCameraElevationDegrees(rotationMatrix)
-
-                    SensorManager.getOrientation(rotationMatrix, orientationAngles)
-                    val pitchDeg = Math.toDegrees(orientationAngles[1].toDouble()).toFloat()
-                    val rollDeg = Math.toDegrees(orientationAngles[2].toDouble()).toFloat()
-
-                    val trueAzimuth = QiblaMathUtils.normalize360(
-                        (magAzimuthDeg + latestDeclination).toDouble()
-                    ).toFloat()
-
-                    // تنعيم دائري فائق السلاسة عبر Sin/Cos مع تثبيت أول قراءة مباشرة
-                    if (!hasAzimuthFix) {
-                        smoothAzimuth = trueAzimuth
-                        smoothElevation = elevationDeg
-                        smoothPitch = pitchDeg
-                        smoothRoll = rollDeg
-                        hasAzimuthFix = true
-                    } else {
-                        val diff = QiblaMathUtils.calculateShortestAngleDelta(smoothAzimuth, trueAzimuth)
-                        smoothAzimuth = QiblaMathUtils.normalize360((smoothAzimuth + diff * 0.22f).toDouble()).toFloat()
-                        smoothElevation += (elevationDeg - smoothElevation) * 0.22f
-                        smoothPitch += (pitchDeg - smoothPitch) * 0.18f
-                        smoothRoll += (rollDeg - smoothRoll) * 0.18f
+                if (hasGravity && hasMag) {
+                    if (SensorManager.getRotationMatrix(magMatrix, null, gravityVec, magVec)) {
+                        val m = applyDisplayRotation(magMatrix)
+                        lastMagHeading = QiblaMathUtils.extractHorizontalHeading(m, isCameraMode = latestArMode)
+                        if (activeMatrix == null) activeMatrix = m
                     }
                 }
+
+                val matrixForTilt = activeMatrix ?: return
+                val output = fusion.update(
+                    nowMs = nowMs,
+                    rvHeadingDeg = lastRvHeading,
+                    magHeadingDeg = lastMagHeading,
+                    fieldStrengthMicroTesla = lastFieldStrength,
+                    magAccuracy = localMagAccuracy
+                )
+
+                val elevationDeg = QiblaMathUtils.extractCameraElevationDegrees(matrixForTilt)
+                SensorManager.getOrientation(matrixForTilt, orientationAngles)
+                val pitchDeg = Math.toDegrees(orientationAngles[1].toDouble()).toFloat()
+                val rollDeg = Math.toDegrees(orientationAngles[2].toDouble()).toFloat()
+
+                val trueAzimuth = QiblaMathUtils.normalize360(
+                    (output.headingDeg + latestDeclination).toDouble()
+                ).toFloat()
+
+                smoothAzimuth = trueAzimuth
+                smoothElevation += (elevationDeg - smoothElevation) * 0.22f
+                smoothPitch += (pitchDeg - smoothPitch) * 0.18f
+                smoothRoll += (rollDeg - smoothRoll) * 0.18f
+                hasAzimuthFix = output.isReady
+                fusionSourceLabel = output.sourceLabelAr
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
-                if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD || sensor?.type == Sensor.TYPE_ROTATION_VECTOR) {
-                    sensorAccuracy = accuracy
+                if (sensor?.type == Sensor.TYPE_MAGNETIC_FIELD) {
+                    localMagAccuracy = accuracy
+                    magAccuracy = accuracy
                 }
             }
         }
 
-        if (rotationSensor != null) {
-            sensorManager.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_GAME)
-            // تسجيل المغناطيسية بشكل خفيف بجانب Rotation Vector لكشف التداخل المغناطيسي بدقة
-            if (magSensor != null) {
-                sensorManager.registerListener(listener, magSensor, SensorManager.SENSOR_DELAY_UI)
+        fun registerSensors() {
+            if (registered) return
+            fusion.reset()
+            hasAzimuthFix = false
+            hasGravity = false
+            hasMag = false
+            lastRvHeading = null
+            lastMagHeading = null
+
+            if (rotationSensor != null) {
+                sensorManager.registerListener(listener, rotationSensor, SensorManager.SENSOR_DELAY_GAME)
             }
-        } else if (accelSensor != null && magSensor != null) {
-            sensorManager.registerListener(listener, accelSensor, SensorManager.SENSOR_DELAY_GAME)
-            sensorManager.registerListener(listener, magSensor, SensorManager.SENSOR_DELAY_GAME)
+            if (gravitySensor != null) {
+                sensorManager.registerListener(listener, gravitySensor, SensorManager.SENSOR_DELAY_GAME)
+            } else if (accelSensor != null) {
+                sensorManager.registerListener(listener, accelSensor, SensorManager.SENSOR_DELAY_GAME)
+            }
+            if (magSensor != null) {
+                sensorManager.registerListener(listener, magSensor, SensorManager.SENSOR_DELAY_GAME)
+            }
+            registered = true
+        }
+
+        fun unregisterSensors() {
+            if (!registered) return
+            sensorManager.unregisterListener(listener)
+            registered = false
+        }
+
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> registerSensors()
+                Lifecycle.Event.ON_PAUSE -> unregisterSensors()
+                else -> Unit
+            }
+        }
+
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            registerSensors()
         }
 
         onDispose {
-            sensorManager.unregisterListener(listener)
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            unregisterSensors()
         }
     }
 
-    // نبض الهالة الذهبية/الخضراء حول الكعبة
-    val infiniteTransition = rememberInfiniteTransition(label = "QiblaPulse")
-    val pulseRadiusFraction by infiniteTransition.animateFloat(
-        initialValue = 0.85f,
-        targetValue = 1.22f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1300, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "PulseRadius"
-    )
-    val arrowPhase by infiniteTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "ArrowPhase"
-    )
-
     val activeAccentColor by animateColorAsState(
-        targetValue = if (isAligned) CompletedGreen else PrimaryGold,
-        animationSpec = tween(350),
+        targetValue = if (isAligned) colors.completed else colors.gold,
+        animationSpec = tween(150),
         label = "AccentColor"
     )
 
-    // كائنات الرسم النصية المحفوظة في الذاكرة لتجنب أي تخصيص أثناء الرسم (Clean Code / Zero Allocation)
     val degreePaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.WHITE
-            textSize = 30f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
     val cardinalPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = android.graphics.Color.parseColor("#C9A24D")
-            textSize = 38f
             textAlign = Paint.Align.CENTER
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
     }
 
     Scaffold(
-        containerColor = ScreenBg,
+        containerColor = colors.bg,
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "محدد القبلة الذكي",
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 19.sp,
-                            color = PrimaryGold
-                        )
-                        Text(
-                            text = cityName,
-                            fontSize = 12.sp,
-                            color = TextSecondary
-                        )
-                    }
-                },
-                navigationIcon = {
-                    IconButton(onClick = { navController.popBackStack() }) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "رجوع",
-                            tint = TextPrimary
-                        )
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { refreshLocation() }) {
-                        Icon(
-                            imageVector = Icons.Filled.Refresh,
-                            contentDescription = "تحديث الموقع",
-                            tint = PrimaryGold
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = HeaderBg)
-            )
+            Column(modifier = Modifier.background(colors.bg)) {
+                TopAppBar(
+                    title = {
+                        Column {
+                            Text(
+                                text = "اتجاه القبلة",
+                                fontFamily = AmiriFontFamily,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp,
+                                color = colors.inkPrimary,
+                                letterSpacing = 0.sp
+                            )
+                            Text(
+                                text = cityName,
+                                fontFamily = PlexArabicFontFamily,
+                                fontSize = 11.5.sp,
+                                color = colors.inkSecondary
+                            )
+                        }
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = { navController.popBackStack() }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "رجوع",
+                                tint = colors.inkPrimary
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { refreshLocation() }) {
+                            Icon(
+                                imageVector = Icons.Filled.Refresh,
+                                contentDescription = "تحديث الموقع",
+                                tint = colors.gold
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.bg)
+                )
+                SubtleTopHairline(color = colors.border)
+            }
         }
     ) { padding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(ScreenGradient)
+                .background(colors.bg)
                 .padding(padding)
         ) {
-            // 1. خلفية الكاميرا المباشرة عند تفعيل وضع الواقع المعزز (AR مثل Google Qibla Finder)
             if (isArMode && hasCameraPermission) {
                 CameraPreviewSurface(
                     modifier = Modifier.fillMaxSize(),
                     onHorizontalFovMeasured = { fov -> cameraHorizontalFov = fov }
                 )
-                // طبقة تظليل خفيفة لإبراز عناصر الواقع المعزز بوضوح
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.25f))
+                        .background(Color.Black.copy(alpha = 0.28f))
                 )
             }
 
-            // 2. طبقة الرسم التفاعلي (شريط الأفق العلوي + بوابة الكعبة العائمة + خط التوجيه + رادار Qibla Finder السفلي)
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width
                 val h = size.height
                 val centerX = w / 2f
                 val centerY = h * 0.44f
 
-                // أ) شريط الأفق العلوي للدرجات (Horizon Compass Ribbon مثل Qibla Finder)
                 drawHorizonRibbon(
                     width = w,
                     azimuth = smoothAzimuth,
                     qiblaBearing = qiblaBearing,
+                    sunAzimuth = sunPosition?.takeIf { it.altitudeDeg > -2f }?.azimuthDeg,
                     accentColor = activeAccentColor,
+                    colors = colors,
+                    isArMode = isArMode,
                     degreePaint = degreePaint
                 )
 
                 if (isArMode) {
-                    // ب) وضع الكاميرا (AR): عدسة Qibla Finder التفاعلية مع بوابة الكعبة المثبتة على الأفق الحقيقي
                     drawArQiblaFinderOverlay(
                         centerX = centerX,
                         centerY = centerY,
@@ -657,138 +702,138 @@ fun QiblaScreen(
                         elevationDeg = smoothElevation,
                         horizontalFov = cameraHorizontalFov,
                         isAligned = isAligned,
-                        pulseFraction = pulseRadiusFraction,
-                        arrowPhase = arrowPhase,
                         accentColor = activeAccentColor,
-                        distanceKm = distanceKm
+                        colors = colors
+                    )
+                    drawBottomPerspectiveRadar(
+                        centerX = centerX,
+                        centerY = h * 0.72f,
+                        radius = min(w, h) * 0.12f,
+                        azimuth = smoothAzimuth,
+                        qiblaBearing = qiblaBearing,
+                        accentColor = activeAccentColor,
+                        colors = colors
                     )
                 } else {
-                    // ج) وضع البوصلة الذكية ثلاثية الأبعاد: حلقة Qibla Finder مع مسار التوجيه وميزان الاستواء
                     drawLuxuryQiblaCompass(
                         centerX = centerX,
                         centerY = centerY,
                         azimuth = smoothAzimuth,
-                        qiblaBearing = qiblaBearing,
                         angleDelta = angleDelta,
+                        sunAzimuth = sunPosition?.takeIf { it.altitudeDeg > -2f }?.azimuthDeg,
                         pitch = smoothPitch,
                         roll = smoothRoll,
                         isAligned = isAligned,
-                        pulseFraction = pulseRadiusFraction,
-                        arrowPhase = arrowPhase,
                         accentColor = activeAccentColor,
-                        cardinalPaint = cardinalPaint,
-                        degreePaint = degreePaint
-                    )
-                }
-
-                // د) الرادار السفلي ثلاثي الأبعاد (مثل الدائرة السفلية في Google Qibla Finder)
-                if (isArMode) {
-                    drawBottomPerspectiveRadar(
-                        centerX = centerX,
-                        centerY = h * 0.77f,
-                        radius = min(w, h) * 0.14f,
-                        azimuth = smoothAzimuth,
-                        qiblaBearing = qiblaBearing,
-                        accentColor = activeAccentColor
+                        colors = colors,
+                        cardinalPaint = cardinalPaint
                     )
                 }
             }
 
-            // 3. شريط التبديل العلوي بين (البوصلة الذكية) و(الواقع المعزز AR بالكاميرا)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 52.dp, start = 16.dp, end = 16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                    .padding(top = 48.dp, start = 16.dp, end = 16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background(HeaderBg.copy(alpha = 0.92f))
-                        .border(1.dp, PrimaryGold.copy(alpha = 0.35f), RoundedCornerShape(50))
+                        .background(colors.bgElevated.copy(alpha = 0.94f))
+                        .border(0.8.dp, colors.borderGold, RoundedCornerShape(50))
                         .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     ModeChip(
-                        title = "البوصلة الذكية",
+                        title = "البوصلة",
                         icon = AppIcons.Explore,
                         selected = !isArMode,
+                        colors = colors,
                         onClick = { isArMode = false }
                     )
                     ModeChip(
                         title = "الكاميرا (AR)",
                         icon = AppIcons.CameraAlt,
                         selected = isArMode,
+                        colors = colors,
                         onClick = {
-                            if (hasCameraPermission) {
-                                isArMode = true
-                            } else {
-                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
-                            }
+                            if (hasCameraPermission) isArMode = true
+                            else cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
                         }
                     )
                 }
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // شارة التوجيه المباشر (يمين / يسار / متطابق)
                 Surface(
                     shape = RoundedCornerShape(50),
-                    color = if (isAligned) CompletedGreen.copy(alpha = 0.22f) else CardBg.copy(alpha = 0.88f),
-                    border = BorderStroke(1.dp, activeAccentColor.copy(alpha = 0.65f))
+                    color = if (isAligned) colors.completedSoft else colors.surface.copy(alpha = 0.92f),
+                    border = BorderStroke(0.8.dp, activeAccentColor.copy(alpha = 0.65f))
                 ) {
                     val guidanceText = when {
-                        !hasSensor -> "جهازك لا يحتوي على حساس بوصلة مغناطيسي"
-                        !hasValidLocation -> "جاري تحديد موقعك الجغرافي الدقيق..."
-                        isAligned -> "أنت الآن باتجاه القبلة الصحيح تماماً (±2.5°)"
-                        angleDelta > 0 -> "استدر لليمين بمقدار ${absDelta.roundToInt()}° نحو الكعبة"
-                        else -> "استدر لليسار بمقدار ${absDelta.roundToInt()}° نحو الكعبة"
+                        !hasSensor -> "الجهاز لا يدعم مستشعر البوصلة"
+                        !hasValidLocation -> "جاري تحديد الموقع..."
+                        !hasAzimuthFix -> "جاري تثبيت الاتجاه..."
+                        isAligned -> "أنت باتجاه القبلة"
+                        angleDelta > 0 -> "استدر يميناً ${absDelta.roundToInt()}°"
+                        else -> "استدر يساراً ${absDelta.roundToInt()}°"
                     }
                     Text(
                         text = guidanceText,
-                        color = if (isAligned) CompletedGreen else TextPrimary,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 7.dp)
+                        fontFamily = PlexArabicFontFamily,
+                        color = if (isAligned) colors.completed else colors.inkPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
                     )
                 }
 
-                // تنبيه فوري عند وجود تداخل مغناطيسي أو حاجة لمعايرة البوصلة بحركة ∞
                 if (needsCalibration && hasSensor) {
-                    Spacer(modifier = Modifier.height(6.dp))
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = Color(0xCC3B240C),
-                        border = BorderStroke(1.dp, WarningAmber)
+                        shape = RoundedCornerShape(12.dp),
+                        color = colors.warningSoft,
+                        border = BorderStroke(0.8.dp, colors.warning.copy(alpha = 0.7f))
                     ) {
-                        Text(
-                            text = if (isMagneticInterfered) {
-                                "⚠ تداخل مغناطيسي قريب! أبعد الهاتف عن المعادن والمغناطيس وحرّكه بشكل رقم 8 (∞)"
-                            } else {
-                                "⚠ دقة البوصلة منخفضة — حرّك الهاتف في الهواء بشكل رقم 8 (∞) للمعايرة"
-                            },
-                            color = TextPrimary,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.WarningAmber,
+                                contentDescription = "تنبيه",
+                                tint = colors.warning,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                text = if (isMagneticInterfered) {
+                                    "تداخل مغناطيسي قريب. أبعد الهاتف عن المعادن أو استخدم الشمس للتأكيد."
+                                } else {
+                                    "دقة البوصلة منخفضة. حرّك الهاتف بشكل رقم 8 للمعايرة."
+                                },
+                                fontFamily = PlexArabicFontFamily,
+                                color = colors.inkPrimary,
+                                fontSize = 11.5.sp,
+                                lineHeight = 17.sp
+                            )
+                        }
                     }
                 }
             }
 
-            // 4. اللوحة السفلية للمعلومات الدقيقة (المسافة للكعبة، زاوية القبلة، حالة الـ GPS، دقة البوصلة)
             Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (!isGpsEnabled || !hasLocationPermission) {
-                    Card(
+                    Surface(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .clip(RoundedCornerShape(14.dp))
                             .clickable {
                                 if (!hasLocationPermission) {
                                     locationPermissionLauncher.launch(
@@ -801,9 +846,9 @@ fun QiblaScreen(
                                     context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                                 }
                             },
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(containerColor = CardBg.copy(alpha = 0.95f)),
-                        border = BorderStroke(1.dp, PrimaryGold)
+                        shape = RoundedCornerShape(14.dp),
+                        color = colors.surface.copy(alpha = 0.96f),
+                        border = BorderStroke(0.8.dp, colors.borderGold)
                     ) {
                         Row(
                             modifier = Modifier
@@ -816,36 +861,38 @@ fun QiblaScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(AppIcons.MyLocation, contentDescription = null, tint = PrimaryGold, modifier = Modifier.size(20.dp))
+                                Icon(AppIcons.MyLocation, contentDescription = null, tint = colors.gold, modifier = Modifier.size(18.dp))
                                 Text(
-                                    text = if (!hasLocationPermission) "اضغط لمنح صلاحية الموقع لأعلى دقة"
-                                    else "الـ GPS مغلق — اضغط لتفعيله لدقة أعلى",
+                                    text = if (!hasLocationPermission) "امنح صلاحية الموقع للدقة الكاملة"
+                                    else "فعّل خدمة GPS للدقة الكاملة",
+                                    fontFamily = PlexArabicFontFamily,
                                     fontSize = 12.sp,
-                                    color = TextPrimary,
-                                    fontWeight = FontWeight.SemiBold
+                                    color = colors.inkPrimary,
+                                    fontWeight = FontWeight.Medium
                                 )
                             }
                             Text(
                                 text = "تفعيل",
+                                fontFamily = PlexArabicFontFamily,
                                 fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryGold
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.gold
                             )
                         }
                     }
                 }
 
-                Card(
+                Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = CardBg.copy(alpha = 0.92f)),
-                    border = BorderStroke(1.dp, activeAccentColor.copy(alpha = 0.35f)),
-                    elevation = CardDefaults.cardElevation(defaultElevation = 6.dp)
+                    shape = RoundedCornerShape(20.dp),
+                    color = colors.surface.copy(alpha = 0.95f),
+                    border = BorderStroke(0.8.dp, colors.border)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp)
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -855,35 +902,59 @@ fun QiblaScreen(
                             QiblaStatItem(
                                 label = "زاوية القبلة",
                                 value = if (hasValidLocation) "${qiblaBearing.roundToInt()}°" else "--°",
-                                valueColor = PrimaryGold
+                                valueColor = colors.gold,
+                                labelColor = colors.inkSecondary
                             )
                             Box(
                                 modifier = Modifier
                                     .width(1.dp)
-                                    .height(36.dp)
-                                    .background(ProgressTrack)
+                                    .height(32.dp)
+                                    .background(colors.border)
                             )
                             QiblaStatItem(
-                                label = "اتجاهك الحالي",
+                                label = "اتجاهك",
                                 value = if (hasAzimuthFix) "${smoothAzimuth.roundToInt()}°" else "--°",
-                                valueColor = activeAccentColor
+                                valueColor = activeAccentColor,
+                                labelColor = colors.inkSecondary
                             )
                             Box(
                                 modifier = Modifier
                                     .width(1.dp)
-                                    .height(36.dp)
-                                    .background(ProgressTrack)
+                                    .height(32.dp)
+                                    .background(colors.border)
                             )
                             QiblaStatItem(
                                 label = "المسافة للكعبة",
                                 value = if (hasValidLocation) "${String.format(Locale.US, "%,d", distanceKm.roundToInt())} كم" else "-- كم",
-                                valueColor = TextPrimary
+                                valueColor = colors.inkPrimary,
+                                labelColor = colors.inkSecondary
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
-                        HorizontalDivider(color = ProgressTrack.copy(alpha = 0.5f))
-                        Spacer(modifier = Modifier.height(8.dp))
+                        if (hasValidLocation && sunPosition != null && sunPosition.altitudeDeg > -2f) {
+                            SubtleTopHairline(color = colors.border)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.WbSunny,
+                                    contentDescription = "الشمس",
+                                    tint = colors.gold,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    text = "تأكيد بالشمس: ${SolarAstronomyUtils.describeQiblaRelativeToSun(qiblaBearing, sunPosition.azimuthDeg)}",
+                                    fontFamily = PlexArabicFontFamily,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = colors.inkPrimary
+                                )
+                            }
+                        }
+
+                        SubtleTopHairline(color = colors.border)
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -892,19 +963,16 @@ fun QiblaScreen(
                         ) {
                             Text(
                                 text = locationSource,
+                                fontFamily = PlexArabicFontFamily,
                                 fontSize = 11.sp,
-                                color = TextSecondary
+                                color = colors.inkSecondary
                             )
-                            val accuracyLabel = when (sensorAccuracy) {
-                                SensorManager.SENSOR_STATUS_ACCURACY_HIGH -> "دقة البوصلة: ممتازة"
-                                SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM -> "دقة البوصلة: متوسطة"
-                                else -> "حرّك الهاتف بشكل (∞) للمعايرة"
-                            }
                             Text(
-                                text = accuracyLabel,
+                                text = fusionSourceLabel,
+                                fontFamily = PlexArabicFontFamily,
                                 fontSize = 11.sp,
-                                color = if (sensorAccuracy == SensorManager.SENSOR_STATUS_ACCURACY_HIGH) CompletedGreen else PrimaryGold,
-                                fontWeight = FontWeight.Medium
+                                fontWeight = FontWeight.Medium,
+                                color = if (isMagneticInterfered) colors.warning else colors.completed
                             )
                         }
                     }
@@ -917,14 +985,15 @@ fun QiblaScreen(
 @Composable
 private fun ModeChip(
     title: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     selected: Boolean,
+    colors: NabdPalette,
     onClick: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
-            .background(if (selected) PrimaryGold else Color.Transparent)
+            .background(if (selected) colors.gold else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -933,14 +1002,15 @@ private fun ModeChip(
         Icon(
             imageVector = icon,
             contentDescription = title,
-            tint = if (selected) ScreenBg else TextPrimary,
-            modifier = Modifier.size(16.dp)
+            tint = if (selected) colors.onGold else colors.inkPrimary,
+            modifier = Modifier.size(15.dp)
         )
         Text(
             text = title,
+            fontFamily = PlexArabicFontFamily,
             fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (selected) ScreenBg else TextPrimary
+            fontWeight = FontWeight.SemiBold,
+            color = if (selected) colors.onGold else colors.inkPrimary
         )
     }
 }
@@ -949,45 +1019,54 @@ private fun ModeChip(
 private fun QiblaStatItem(
     label: String,
     value: String,
-    valueColor: Color
+    valueColor: Color,
+    labelColor: Color
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Text(
             text = value,
+            fontFamily = PlexArabicFontFamily,
             fontSize = 17.sp,
             fontWeight = FontWeight.Bold,
             color = valueColor
         )
         Text(
             text = label,
+            fontFamily = PlexArabicFontFamily,
             fontSize = 11.sp,
-            color = TextSecondary,
+            color = labelColor,
             textAlign = TextAlign.Center
         )
     }
 }
 
-/**
- * شريط البوصلة الأفقية العلوي (مثل Google Qibla Finder)
- */
 private fun DrawScope.drawHorizonRibbon(
     width: Float,
     azimuth: Float,
     qiblaBearing: Float,
+    sunAzimuth: Float?,
     accentColor: Color,
+    colors: NabdPalette,
+    isArMode: Boolean,
     degreePaint: Paint
 ) {
-    val barHeight = 38.dp.toPx()
+    val barHeight = 36.dp.toPx()
     drawRect(
-        color = HeaderBg.copy(alpha = 0.85f),
+        color = colors.bgElevated.copy(alpha = if (isArMode) 0.85f else 1f),
         topLeft = Offset(0f, 0f),
         size = Size(width, barHeight)
     )
+    drawLine(
+        color = colors.border,
+        start = Offset(0f, barHeight),
+        end = Offset(width, barHeight),
+        strokeWidth = 0.8.dp.toPx()
+    )
+
     val fovDeg = 90f
     val pxPerDeg = width / fovDeg
     val centerX = width / 2f
 
-    // رسم تدريجات الدرجات كل 15 درجة
     val startDeg = (azimuth - fovDeg / 2f).toInt() - 15
     val endDeg = (azimuth + fovDeg / 2f).toInt() + 15
     for (deg in startDeg..endDeg) {
@@ -998,10 +1077,10 @@ private fun DrawScope.drawHorizonRibbon(
                 val x = centerX + diff * pxPerDeg
                 val isCardinal = normDeg % 90 == 0
                 drawLine(
-                    color = if (isCardinal) PrimaryGold else TextSecondary.copy(alpha = 0.5f),
-                    start = Offset(x, barHeight - if (isCardinal) 14.dp.toPx() else 8.dp.toPx()),
+                    color = if (isCardinal) colors.gold else colors.inkMuted.copy(alpha = 0.55f),
+                    start = Offset(x, barHeight - if (isCardinal) 12.dp.toPx() else 7.dp.toPx()),
                     end = Offset(x, barHeight),
-                    strokeWidth = if (isCardinal) 2.dp.toPx() else 1.dp.toPx()
+                    strokeWidth = if (isCardinal) 1.8.dp.toPx() else 1.dp.toPx()
                 )
                 val label = when (normDeg) {
                     0 -> "ش"
@@ -1011,24 +1090,35 @@ private fun DrawScope.drawHorizonRibbon(
                     else -> null
                 }
                 if (label != null) {
-                    degreePaint.textSize = 12.dp.toPx()
-                    degreePaint.color = android.graphics.Color.parseColor("#C9A24D")
-                    drawContext.canvas.nativeCanvas.drawText(label, x, 17.dp.toPx(), degreePaint)
+                    degreePaint.textSize = 11.dp.toPx()
+                    degreePaint.color = colors.gold.toArgb()
+                    drawContext.canvas.nativeCanvas.drawText(label, x, 16.dp.toPx(), degreePaint)
                 }
             }
         }
     }
 
-    // علامة موقع الكعبة على شريط الأفق
+    // علامة موقع الشمس على شريط الأفق إذا كانت فوق الأفق
+    if (sunAzimuth != null) {
+        val sunDiff = ((sunAzimuth - azimuth + 540f) % 360f) - 180f
+        if (abs(sunDiff) <= fovDeg / 2f) {
+            val sx = centerX + sunDiff * pxPerDeg
+            drawCircle(
+                color = colors.gold,
+                radius = 4.dp.toPx(),
+                center = Offset(sx, barHeight - 20.dp.toPx())
+            )
+        }
+    }
+
     val qiblaDiff = ((qiblaBearing - azimuth + 540f) % 360f) - 180f
     val clampedX = (centerX + qiblaDiff * pxPerDeg).coerceIn(14.dp.toPx(), width - 14.dp.toPx())
     drawCircle(
         color = accentColor,
-        radius = 6.dp.toPx(),
-        center = Offset(clampedX, barHeight - 7.dp.toPx())
+        radius = 5.dp.toPx(),
+        center = Offset(clampedX, barHeight - 6.dp.toPx())
     )
 
-    // مؤشر المنتصف الثابت
     drawLine(
         color = accentColor,
         start = Offset(centerX, 0f),
@@ -1037,94 +1127,64 @@ private fun DrawScope.drawHorizonRibbon(
     )
 }
 
-/**
- * رسم وضع البوصلة الذكية الفاخرة (تجمع بين أسلوب Google Qibla Finder والهوية الزمردية الذهبية)
- */
 private fun DrawScope.drawLuxuryQiblaCompass(
     centerX: Float,
     centerY: Float,
     azimuth: Float,
-    qiblaBearing: Float,
     angleDelta: Float,
+    sunAzimuth: Float?,
     pitch: Float,
     roll: Float,
     isAligned: Boolean,
-    pulseFraction: Float,
-    arrowPhase: Float,
     accentColor: Color,
-    cardinalPaint: Paint,
-    degreePaint: Paint
+    colors: NabdPalette,
+    cardinalPaint: Paint
 ) {
     val outerRadius = min(size.width, size.height) * 0.34f
     val center = Offset(centerX, centerY)
-
-    // 1. هالة التوهج عند المحاذاة الصحيحة للقبلة
-    if (isAligned) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    CompletedGreen.copy(alpha = 0.32f),
-                    CompletedGreen.copy(alpha = 0.08f),
-                    Color.Transparent
-                ),
-                center = center,
-                radius = outerRadius * 1.32f * pulseFraction
-            ),
-            radius = outerRadius * 1.32f * pulseFraction,
-            center = center
-        )
-    }
-
-    // 2. قوس التوجيه الديناميكي على المحيط الخارجي (مثل Google Qibla Finder)
-    // يوضح المسار الأقصر للدوران من اتجاه الهاتف الحالي (الأعلى -90°) إلى اتجاه القبلة
     val arcRadius = outerRadius + 16.dp.toPx()
+
     drawCircle(
-        color = ProgressTrack.copy(alpha = 0.55f),
+        color = colors.track,
         radius = arcRadius,
         center = center,
-        style = Stroke(width = 4.dp.toPx())
+        style = Stroke(width = 3.dp.toPx())
     )
     if (!isAligned) {
         drawArc(
-            color = PrimaryGold,
+            color = colors.gold,
             startAngle = -90f,
             sweepAngle = angleDelta,
             useCenter = false,
             topLeft = Offset(centerX - arcRadius, centerY - arcRadius),
             size = Size(arcRadius * 2f, arcRadius * 2f),
             style = Stroke(
-                width = 5.dp.toPx(),
+                width = 4.dp.toPx(),
                 cap = StrokeCap.Round,
-                pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f), phase = -arrowPhase * 30f)
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f, 10f))
             )
         )
     } else {
         drawCircle(
-            color = CompletedGreen,
+            color = colors.completed,
             radius = arcRadius,
             center = center,
-            style = Stroke(width = 5.dp.toPx())
+            style = Stroke(width = 4.dp.toPx())
         )
     }
 
-    // 3. قرص البوصلة الدوار
     drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(Color(0xFF194B34), CardBg, ScreenBg),
-            center = center,
-            radius = outerRadius
-        ),
+        color = colors.surface,
         radius = outerRadius,
         center = center
     )
     drawCircle(
-        color = activeBorderColor(isAligned),
+        color = if (isAligned) colors.completed else colors.borderGold,
         radius = outerRadius,
         center = center,
-        style = Stroke(width = 2.5.dp.toPx())
+        style = Stroke(width = 1.5.dp.toPx())
     )
 
-    // تدوير تدريجات البوصلة والاتجاهات الأربعة عكس زاوية الهاتف
     rotate(degrees = -azimuth, pivot = center) {
         for (i in 0 until 72) {
             val angleDeg = i * 5f
@@ -1132,9 +1192,9 @@ private fun DrawScope.drawLuxuryQiblaCompass(
             val isMajor = i % 18 == 0
             val isMedium = i % 6 == 0
             val tickLen = when {
-                isMajor -> 16.dp.toPx()
-                isMedium -> 10.dp.toPx()
-                else -> 5.dp.toPx()
+                isMajor -> 14.dp.toPx()
+                isMedium -> 9.dp.toPx()
+                else -> 4.dp.toPx()
             }
             val startR = outerRadius - 6.dp.toPx()
             val endR = startR - tickLen
@@ -1145,54 +1205,68 @@ private fun DrawScope.drawLuxuryQiblaCompass(
 
             drawLine(
                 color = when {
-                    i == 0 -> CompletedGreen
-                    isMajor -> PrimaryGold
-                    isMedium -> TextPrimary.copy(alpha = 0.7f)
-                    else -> TextSecondary.copy(alpha = 0.35f)
+                    i == 0 -> colors.completed
+                    isMajor -> colors.gold
+                    isMedium -> colors.inkSecondary
+                    else -> colors.inkMuted.copy(alpha = 0.45f)
                 },
                 start = Offset(sx, sy),
                 end = Offset(ex, ey),
-                strokeWidth = if (isMajor) 2.5.dp.toPx() else 1.2.dp.toPx(),
+                strokeWidth = if (isMajor) 2.dp.toPx() else 1.dp.toPx(),
                 cap = StrokeCap.Round
             )
         }
 
-        // كتابة الاتجاهات الأصلية (ش، ق، ج، غ)
         val labels = listOf(0f to "ش", 90f to "ق", 180f to "ج", 270f to "غ")
-        val textRadius = outerRadius - 34.dp.toPx()
-        cardinalPaint.textSize = 15.dp.toPx()
+        val textRadius = outerRadius - 32.dp.toPx()
+        cardinalPaint.textSize = 14.dp.toPx()
         for ((deg, lbl) in labels) {
             val rad = Math.toRadians((deg - 90f).toDouble())
             val tx = centerX + (textRadius * cos(rad)).toFloat()
             val ty = centerY + (textRadius * sin(rad)).toFloat() + 5.dp.toPx()
-            cardinalPaint.color = if (deg == 0f) {
-                android.graphics.Color.parseColor("#57B96C")
-            } else {
-                android.graphics.Color.parseColor("#C9A24D")
-            }
+            cardinalPaint.color = if (deg == 0f) colors.completed.toArgb() else colors.gold.toArgb()
             drawContext.canvas.nativeCanvas.drawText(lbl, tx, ty, cardinalPaint)
+        }
+
+        // مؤشر الشمس الفلكي الحقيقي على القرص للتحقق البصري (مقاوم 100% لأي تشويش مغناطيسي)
+        if (sunAzimuth != null) {
+            val sunRad = Math.toRadians((sunAzimuth - 90f).toDouble())
+            val sunDist = outerRadius - 6.dp.toPx()
+            val sunCenter = Offset(
+                centerX + (sunDist * cos(sunRad)).toFloat(),
+                centerY + (sunDist * sin(sunRad)).toFloat()
+            )
+            drawCircle(
+                color = colors.bg,
+                radius = 9.dp.toPx(),
+                center = sunCenter
+            )
+            drawCircle(
+                color = colors.gold,
+                radius = 5.dp.toPx(),
+                center = sunCenter
+            )
+            drawCircle(
+                color = colors.gold,
+                radius = 9.dp.toPx(),
+                center = sunCenter,
+                style = Stroke(width = 1.2.dp.toPx())
+            )
         }
     }
 
-    // 4. إبرة القبلة الذهبية وبوابة الكعبة المشرفة (تتحرك بزاوية angleDelta)
     rotate(degrees = angleDelta, pivot = center) {
-        // شعاع التوجيه من المركز إلى الكعبة
         drawLine(
-            brush = Brush.verticalGradient(
-                colors = listOf(accentColor, accentColor.copy(alpha = 0.1f)),
-                startY = centerY - outerRadius * 0.82f,
-                endY = centerY
-            ),
+            color = accentColor.copy(alpha = 0.7f),
             start = Offset(centerX, centerY),
             end = Offset(centerX, centerY - outerRadius * 0.78f),
-            strokeWidth = 4.dp.toPx(),
+            strokeWidth = 3.dp.toPx(),
             cap = StrokeCap.Round
         )
 
-        // إبرة البوصلة المزدوجة الفاخرة
-        val needleTop = centerY - outerRadius * 0.56f
-        val needleBottom = centerY + outerRadius * 0.35f
-        val needleHalfW = 10.dp.toPx()
+        val needleTop = centerY - outerRadius * 0.54f
+        val needleBottom = centerY + outerRadius * 0.34f
+        val needleHalfW = 9.dp.toPx()
 
         val northNeedle = Path().apply {
             moveTo(centerX, needleTop)
@@ -1204,63 +1278,57 @@ private fun DrawScope.drawLuxuryQiblaCompass(
 
         val southNeedle = Path().apply {
             moveTo(centerX, needleBottom)
-            lineTo(centerX + needleHalfW * 0.75f, centerY)
-            lineTo(centerX - needleHalfW * 0.75f, centerY)
+            lineTo(centerX + needleHalfW * 0.72f, centerY)
+            lineTo(centerX - needleHalfW * 0.72f, centerY)
             close()
         }
-        drawPath(southNeedle, color = ProgressTrack)
+        drawPath(southNeedle, color = colors.track)
 
-        // أيقونة الكعبة المشرفة على طرف شعاع القبلة
         val kaabaCenter = Offset(centerX, centerY - outerRadius - 16.dp.toPx())
         drawKaabaIcon(
             center = kaabaCenter,
-            boxSize = 32.dp.toPx(),
+            boxSize = 30.dp.toPx(),
             accentColor = accentColor,
-            isAligned = isAligned,
-            pulseFraction = pulseFraction
+            colors = colors
         )
     }
 
-    // 5. عدسة المحاذاة العلوية الثابتة (عند الساعة 12)
-    val topTarget = Offset(centerX, centerY - outerRadius - 16.dp.toPx())
+    // عدسة المحاذاة العلوية الثابتة عند الساعة 12
     drawCircle(
         color = accentColor,
-        radius = 22.dp.toPx(),
-        center = topTarget,
-        style = Stroke(width = 2.dp.toPx())
+        radius = 20.dp.toPx(),
+        center = Offset(centerX, centerY - outerRadius - 16.dp.toPx()),
+        style = Stroke(width = 1.5.dp.toPx())
     )
 
-    // 6. ميزان استواء الهاتف ثلاثي الأبعاد في قلب البوصلة (Bubble Level)
-    val bubbleMaxOffset = outerRadius * 0.22f
-    val bubbleX = (centerX + (roll / 45f).coerceIn(-1f, 1f) * bubbleMaxOffset)
-    val bubbleY = (centerY + (pitch / 45f).coerceIn(-1f, 1f) * bubbleMaxOffset)
+    // ميزان استواء الهاتف
+    val bubbleMaxOffset = outerRadius * 0.2f
+    val bubbleX = centerX + (roll / 45f).coerceIn(-1f, 1f) * bubbleMaxOffset
+    val bubbleY = centerY + (pitch / 45f).coerceIn(-1f, 1f) * bubbleMaxOffset
 
     drawCircle(
-        color = ScreenBg.copy(alpha = 0.85f),
+        color = colors.bgElevated,
         radius = bubbleMaxOffset + 8.dp.toPx(),
         center = center
     )
     drawCircle(
-        color = PrimaryGold.copy(alpha = 0.35f),
+        color = colors.borderGold,
         radius = bubbleMaxOffset + 8.dp.toPx(),
         center = center,
-        style = Stroke(width = 1.5.dp.toPx())
+        style = Stroke(width = 1.dp.toPx())
     )
     drawCircle(
-        color = accentColor.copy(alpha = 0.85f),
-        radius = 7.dp.toPx(),
+        color = accentColor,
+        radius = 6.dp.toPx(),
         center = Offset(bubbleX, bubbleY)
     )
     drawCircle(
-        color = PrimaryGold,
-        radius = 3.dp.toPx(),
+        color = colors.goldMuted,
+        radius = 2.5.dp.toPx(),
         center = center
     )
 }
 
-/**
- * رسم واجهة الواقع المعزز (AR Qibla Finder) فوق الكاميرا المباشرة
- */
 private fun DrawScope.drawArQiblaFinderOverlay(
     centerX: Float,
     centerY: Float,
@@ -1268,93 +1336,82 @@ private fun DrawScope.drawArQiblaFinderOverlay(
     elevationDeg: Float,
     horizontalFov: Float,
     isAligned: Boolean,
-    pulseFraction: Float,
-    arrowPhase: Float,
     accentColor: Color,
-    distanceKm: Double
+    colors: NabdPalette
 ) {
     val center = Offset(centerX, centerY)
-    val reticleRadius = 56.dp.toPx()
+    val reticleRadius = 52.dp.toPx()
 
-    // إسقاط دقيق لبوابة الكعبة باستخدام مجال الرؤية البصري الحقيقي لعدسة الكاميرا (FOV) وزاوية الأفق الحقيقية (0° = الأفق)
     val safeFov = horizontalFov.coerceIn(40f, 80f)
     val pxPerDegX = size.width / safeFov
     val rawKaabaX = centerX + angleDelta * pxPerDegX
     val rawKaabaY = (centerY + (elevationDeg.coerceIn(-35f, 35f) * (size.height / (safeFov * 1.45f))))
-        .coerceIn(130.dp.toPx(), size.height * 0.68f)
+        .coerceIn(130.dp.toPx(), size.height * 0.64f)
 
     val clampedKaabaX = rawKaabaX.coerceIn(48.dp.toPx(), size.width - 48.dp.toPx())
     val kaabaPos = Offset(clampedKaabaX, rawKaabaY)
 
-    // 1. خط التوجيه المنقط والأسهم المتحركة من عدسة المنتصف إلى الكعبة (مثل Google Qibla Finder)
     if (!isAligned) {
         drawLine(
-            color = PrimaryGold,
+            color = colors.gold,
             start = center,
             end = kaabaPos,
-            strokeWidth = 4.dp.toPx(),
+            strokeWidth = 3.dp.toPx(),
             cap = StrokeCap.Round,
-            pathEffect = PathEffect.dashPathEffect(floatArrayOf(22f, 14f), phase = -arrowPhase * 36f)
+            pathEffect = PathEffect.dashPathEffect(floatArrayOf(18f, 12f))
         )
     }
 
-    // 2. عدسة التركيز الوسطى (Qibla Finder Target Ring)
     drawCircle(
-        color = accentColor.copy(alpha = if (isAligned) 0.25f else 0.08f),
-        radius = reticleRadius * (if (isAligned) pulseFraction else 1f),
+        color = accentColor.copy(alpha = if (isAligned) 0.2f else 0.06f),
+        radius = reticleRadius,
         center = center
     )
     drawCircle(
         color = accentColor,
         radius = reticleRadius,
         center = center,
-        style = Stroke(width = if (isAligned) 3.5.dp.toPx() else 2.dp.toPx())
+        style = Stroke(width = if (isAligned) 3.dp.toPx() else 1.8.dp.toPx())
     )
 
-    // 3. بوابة الكعبة المشرفة العائمة بالواقع المعزز
     drawKaabaIcon(
         center = kaabaPos,
-        boxSize = 48.dp.toPx(),
+        boxSize = 44.dp.toPx(),
         accentColor = accentColor,
-        isAligned = isAligned,
-        pulseFraction = pulseFraction
+        colors = colors
     )
 }
 
-/**
- * الرادار السفلي المنظوري (مثل الدائرة السفلية في Google Qibla Finder)
- */
 private fun DrawScope.drawBottomPerspectiveRadar(
     centerX: Float,
     centerY: Float,
     radius: Float,
     azimuth: Float,
     qiblaBearing: Float,
-    accentColor: Color
+    accentColor: Color,
+    colors: NabdPalette
 ) {
     val center = Offset(centerX, centerY)
     drawCircle(
-        color = ScreenBg.copy(alpha = 0.78f),
+        color = colors.bg.copy(alpha = 0.8f),
         radius = radius,
         center = center
     )
     drawCircle(
-        color = PrimaryGold.copy(alpha = 0.6f),
+        color = colors.borderGold,
         radius = radius,
         center = center,
-        style = Stroke(width = 2.dp.toPx())
+        style = Stroke(width = 1.5.dp.toPx())
     )
 
-    // مخروط الرؤية الأمامي للكاميرا
     val fovPath = Path().apply {
         moveTo(centerX, centerY)
         lineTo(centerX - radius * 0.55f, centerY - radius * 0.82f)
         lineTo(centerX + radius * 0.55f, centerY - radius * 0.82f)
         close()
     }
-    drawPath(fovPath, color = accentColor.copy(alpha = 0.22f))
+    drawPath(fovPath, color = accentColor.copy(alpha = 0.2f))
 
-    // نقطة موقع الكعبة على محيط الرادار
     val relAngleRad = Math.toRadians((qiblaBearing - azimuth - 90f).toDouble())
     val kx = centerX + (radius * 0.82f * cos(relAngleRad)).toFloat()
     val ky = centerY + (radius * 0.82f * sin(relAngleRad)).toFloat()
@@ -1362,39 +1419,29 @@ private fun DrawScope.drawBottomPerspectiveRadar(
         color = accentColor,
         start = center,
         end = Offset(kx, ky),
-        strokeWidth = 2.5.dp.toPx(),
+        strokeWidth = 2.dp.toPx(),
         cap = StrokeCap.Round
     )
     drawCircle(
         color = accentColor,
-        radius = 5.dp.toPx(),
+        radius = 4.dp.toPx(),
         center = Offset(kx, ky)
     )
     drawCircle(
-        color = TextPrimary,
-        radius = 3.5.dp.toPx(),
+        color = colors.inkPrimary,
+        radius = 3.dp.toPx(),
         center = center
     )
 }
 
-/**
- * رسم مجسم الكعبة المشرفة بالحزام الذهبي وهالة النور
- */
 private fun DrawScope.drawKaabaIcon(
     center: Offset,
     boxSize: Float,
     accentColor: Color,
-    isAligned: Boolean,
-    pulseFraction: Float
+    colors: NabdPalette
 ) {
-    // هالة دائرية خلف الكعبة
     drawCircle(
-        color = accentColor.copy(alpha = if (isAligned) 0.38f else 0.2f),
-        radius = (boxSize * 0.78f) * (if (isAligned) pulseFraction else 1f),
-        center = center
-    )
-    drawCircle(
-        color = ScreenBg,
+        color = colors.bg,
         radius = boxSize * 0.65f,
         center = center
     )
@@ -1402,12 +1449,11 @@ private fun DrawScope.drawKaabaIcon(
         color = accentColor,
         radius = boxSize * 0.65f,
         center = center,
-        style = Stroke(width = 2.dp.toPx())
+        style = Stroke(width = 1.8.dp.toPx())
     )
 
-    // مكعب الكعبة الأسود الفاخر
-    val cubeW = boxSize * 0.62f
-    val cubeH = boxSize * 0.68f
+    val cubeW = boxSize * 0.6f
+    val cubeH = boxSize * 0.66f
     val topLeft = Offset(center.x - cubeW / 2f, center.y - cubeH / 2f)
     drawRoundRect(
         color = Color(0xFF101413),
@@ -1416,40 +1462,45 @@ private fun DrawScope.drawKaabaIcon(
         cornerRadius = CornerRadius(3.dp.toPx())
     )
     drawRoundRect(
-        color = PrimaryGold.copy(alpha = 0.8f),
+        color = colors.gold.copy(alpha = 0.85f),
         topLeft = topLeft,
         size = Size(cubeW, cubeH),
         cornerRadius = CornerRadius(3.dp.toPx()),
-        style = Stroke(width = 1.2.dp.toPx())
+        style = Stroke(width = 1.dp.toPx())
     )
 
-    // الحزام الذهبي لكسوة الكعبة المشرفة
     val bandY = topLeft.y + cubeH * 0.26f
     drawLine(
-        color = PrimaryGold,
+        color = colors.gold,
         start = Offset(topLeft.x + 2.dp.toPx(), bandY),
         end = Offset(topLeft.x + cubeW - 2.dp.toPx(), bandY),
-        strokeWidth = 3.dp.toPx()
+        strokeWidth = 2.5.dp.toPx()
     )
 
-    // باب الكعبة الذهبي
     val doorW = cubeW * 0.24f
     val doorH = cubeH * 0.34f
     drawRoundRect(
-        color = PrimaryGold,
+        color = colors.gold,
         topLeft = Offset(center.x + cubeW * 0.05f, topLeft.y + cubeH * 0.48f),
         size = Size(doorW, doorH),
         cornerRadius = CornerRadius(1.5.dp.toPx())
     )
 }
 
-private fun activeBorderColor(isAligned: Boolean): Color =
-    if (isAligned) CompletedGreen else PrimaryGold.copy(alpha = 0.55f)
+@Suppress("DEPRECATION")
+private fun getDisplayRotation(context: Context): Int {
+    return try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.display?.rotation ?: Surface.ROTATION_0
+        } else {
+            val wm = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            wm.defaultDisplay.rotation
+        }
+    } catch (_: Exception) {
+        Surface.ROTATION_0
+    }
+}
 
-/**
- * معاينة الكاميرا الخلفية المباشرة باستخدام Camera2 API مع ضبط نسبة الأبعاد (Center-Crop Matrix بدون مطّ)،
- * وقياس مجال الرؤية البصري الحقيقي للعدسة (FOV)، وإغلاق محكم مع دورة الحياة لمنع تسرب الموارد.
- */
 @SuppressLint("MissingPermission")
 @Composable
 private fun CameraPreviewSurface(
@@ -1466,13 +1517,9 @@ private fun CameraPreviewSurface(
 
     fun closeCameraSafely() {
         isOpeningHolder[0] = false
-        try {
-            sessionHolder[0]?.close()
-        } catch (_: Exception) {}
+        try { sessionHolder[0]?.close() } catch (_: Exception) {}
         sessionHolder[0] = null
-        try {
-            cameraHolder[0]?.close()
-        } catch (_: Exception) {}
+        try { cameraHolder[0]?.close() } catch (_: Exception) {}
         cameraHolder[0] = null
     }
 
@@ -1502,12 +1549,8 @@ private fun CameraPreviewSurface(
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_RESUME -> {
-                    textureViewHolder[0]?.let { startCameraIfReady(it) }
-                }
-                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
-                    closeCameraSafely()
-                }
+                Lifecycle.Event.ON_RESUME -> textureViewHolder[0]?.let { startCameraIfReady(it) }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> closeCameraSafely()
                 else -> Unit
             }
         }
@@ -1529,13 +1572,7 @@ private fun CameraPreviewSurface(
                     }
 
                     override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
-                        applyCenterCropTransform(
-                            textureView = this@apply,
-                            previewW = previewSizeHolder[0],
-                            previewH = previewSizeHolder[1],
-                            viewWidth = width,
-                            viewHeight = height
-                        )
+                        applyCenterCropTransform(this@apply, previewSizeHolder[0], previewSizeHolder[1], width, height)
                     }
 
                     override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
@@ -1592,8 +1629,6 @@ private fun openRearCamera(
         }
 
         val chars = manager.getCameraCharacteristics(cameraId)
-
-        // اختيار أنسب دقة معاينة مدعومة وتطبيق مصفوفة Center-Crop لمنع أي مطّ للصورة
         val streamMap = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
         val availableSizes = streamMap?.getOutputSizes(SurfaceTexture::class.java).orEmpty()
         val chosenSize = availableSizes
@@ -1606,15 +1641,8 @@ private fun openRearCamera(
         onPreviewSizeChosen(previewW, previewH)
         surfaceTexture.setDefaultBufferSize(previewW, previewH)
 
-        val cropScaleX = applyCenterCropTransform(
-            textureView = textureView,
-            previewW = previewW,
-            previewH = previewH,
-            viewWidth = viewWidth,
-            viewHeight = viewHeight
-        )
+        val cropScaleX = applyCenterCropTransform(textureView, previewW, previewH, viewWidth, viewHeight)
 
-        // حساب مجال الرؤية البصري الحقيقي للعدسة بعد Center-Crop حتى تتطابق الكعبة مع الأفق بدقة
         val sensorSize = chars.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
         val focalLengths = chars.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)
         val focalLength = focalLengths?.firstOrNull()

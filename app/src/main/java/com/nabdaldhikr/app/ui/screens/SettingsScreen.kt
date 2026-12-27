@@ -1,7 +1,9 @@
 package com.nabdaldhikr.app.ui.screens
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
+import android.location.Geocoder
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
@@ -37,8 +39,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
+import com.google.android.gms.tasks.CancellationTokenSource
 import com.nabdaldhikr.app.BuildConfig
 import com.nabdaldhikr.app.R
+import com.nabdaldhikr.app.data.LocationPreferences
 import com.nabdaldhikr.app.reminder.ReminderScheduler
 import com.nabdaldhikr.app.ui.components.SubtleTopHairline
 import com.nabdaldhikr.app.ui.theme.AmiriFontFamily
@@ -50,7 +56,10 @@ import com.nabdaldhikr.app.updater.AppUpdateManager
 import com.nabdaldhikr.app.updater.UpdateInfo
 import com.nabdaldhikr.app.updater.UpdateState
 import com.nabdaldhikr.app.viewmodel.SettingsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
 
 private val TickFractions = floatArrayOf(0.25f, 0.5f, 0.75f)
 
@@ -70,7 +79,9 @@ fun SettingsScreen(
     val coroutineScope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var isCheckingUpdate by remember { mutableStateOf(false) }
+    var isRefreshingLocation by remember { mutableStateOf(false) }
     var updateDialogInfo by remember { mutableStateOf<UpdateInfo?>(null) }
+    var reminderPreview by remember { mutableStateOf(ReminderScheduler.getTodayReminderTimes(context)) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -78,7 +89,55 @@ fun SettingsScreen(
         if (granted) {
             viewModel.setReminderEnabled(true)
             ReminderScheduler.schedule(context, true)
+            reminderPreview = ReminderScheduler.getTodayReminderTimes(context)
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    fun refreshRegionLocation() {
+        isRefreshingLocation = true
+        val client = LocationServices.getFusedLocationProviderClient(context)
+        client.getCurrentLocation(Priority.PRIORITY_BALANCED_POWER_ACCURACY, CancellationTokenSource().token)
+            .addOnSuccessListener { loc ->
+                if (loc != null) {
+                    coroutineScope.launch(Dispatchers.IO) {
+                        var label: String? = null
+                        try {
+                            @Suppress("DEPRECATION")
+                            val geocoder = Geocoder(context, Locale("ar"))
+                            @Suppress("DEPRECATION")
+                            val addr = geocoder.getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()
+                            if (addr != null) {
+                                val city = addr.locality ?: addr.subAdminArea ?: addr.adminArea ?: ""
+                                val country = addr.countryName ?: ""
+                                label = listOf(city, country).filter { it.isNotBlank() }.joinToString("، ")
+                                    .ifBlank { null }
+                            }
+                        } catch (_: Exception) {}
+                        LocationPreferences.saveLocation(context, loc.latitude, loc.longitude, loc.altitude, label)
+                        withContext(Dispatchers.Main) {
+                            reminderPreview = ReminderScheduler.getTodayReminderTimes(context)
+                            isRefreshingLocation = false
+                            snackbarHostState.showSnackbar("تم تحديث مواقيت التذكير حسب موقعك")
+                        }
+                    }
+                } else {
+                    isRefreshingLocation = false
+                    coroutineScope.launch { snackbarHostState.showSnackbar("تعذر تحديد الموقع الآن") }
+                }
+            }
+            .addOnFailureListener {
+                isRefreshingLocation = false
+                coroutineScope.launch { snackbarHostState.showSnackbar("تعذر تحديد الموقع الآن") }
+            }
+    }
+
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { perms ->
+        val granted = perms[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+            perms[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (granted) refreshRegionLocation()
     }
 
     val switchColors = SwitchDefaults.colors(
@@ -107,7 +166,7 @@ fun SettingsScreen(
                     }
                     is UpdateState.UpToDate -> {
                         isCheckingUpdate = false
-                        snackbarHostState.showSnackbar("تطبيقك محدث إلى أحدث إصدار متاح بالفعل (v${BuildConfig.VERSION_NAME})")
+                        snackbarHostState.showSnackbar("تطبيقك محدث إلى أحدث إصدار (v${BuildConfig.VERSION_NAME})")
                     }
                     is UpdateState.Error -> {
                         isCheckingUpdate = false
@@ -172,7 +231,7 @@ fun SettingsScreen(
                     },
                     supportingContent = {
                         Text(
-                            text = if (isDarkMode) "ليالي المحراب (مفعّل)" else "مخطوطة النهار (مفعّل)",
+                            text = if (isDarkMode) "ليالي المحراب" else "مخطوطة النهار",
                             fontFamily = PlexArabicFontFamily,
                             fontSize = 12.sp
                         )
@@ -191,7 +250,7 @@ fun SettingsScreen(
 
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -214,7 +273,6 @@ fun SettingsScreen(
                         )
                     }
 
-                    // معاينة مباشرة لحجم خط القراءة
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
@@ -284,34 +342,18 @@ fun SettingsScreen(
                 }
             }
 
-            SettingsGroup(title = "التفاعل والتذكير") {
+            SettingsGroup(title = "التذكيرات والمنطقة") {
                 ListItem(
                     colors = itemColors,
                     headlineContent = {
-                        Text("الاهتزاز", fontFamily = PlexArabicFontFamily, fontWeight = FontWeight.Medium)
+                        Text("التذكير اليومي", fontFamily = PlexArabicFontFamily, fontWeight = FontWeight.Medium)
                     },
                     supportingContent = {
-                        Text("اهتزاز لطيف عند نقر العداد", fontFamily = PlexArabicFontFamily, fontSize = 12.sp)
-                    },
-                    leadingContent = { Icon(AppIcons.Vibration, contentDescription = null) },
-                    trailingContent = {
-                        Switch(
-                            checked = vibrationEnabled,
-                            onCheckedChange = { viewModel.setVibrationEnabled(it) },
-                            colors = switchColors
+                        Text(
+                            text = "حسب مواقيت ${reminderPreview.regionLabel}",
+                            fontFamily = PlexArabicFontFamily,
+                            fontSize = 12.sp
                         )
-                    }
-                )
-
-                SubtleTopHairline(color = colors.border, modifier = Modifier.padding(horizontal = 16.dp))
-
-                ListItem(
-                    colors = itemColors,
-                    headlineContent = {
-                        Text("التذكير بالأذكار", fontFamily = PlexArabicFontFamily, fontWeight = FontWeight.Medium)
-                    },
-                    supportingContent = {
-                        Text("إشعار يومي لأذكار الصباح والمساء", fontFamily = PlexArabicFontFamily, fontSize = 12.sp)
                     },
                     leadingContent = { Icon(Icons.Outlined.Notifications, contentDescription = null) },
                     trailingContent = {
@@ -338,9 +380,103 @@ fun SettingsScreen(
                         )
                     }
                 )
+
+                SubtleTopHairline(color = colors.border, modifier = Modifier.padding(horizontal = 16.dp))
+
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        ScheduleTimeCell("الصباح", reminderPreview.morningTime, colors)
+                        ScheduleTimeCell("المساء", reminderPreview.eveningTime, colors)
+                        ScheduleTimeCell("النوم", reminderPreview.sleepTime, colors)
+                    }
+
+                    Text(
+                        text = "طريقة الحساب: ${reminderPreview.methodNameAr}. تُصفّر الأذكار يومياً عند الفجر بتوقيت منطقتك.",
+                        fontFamily = PlexArabicFontFamily,
+                        fontSize = 11.5.sp,
+                        lineHeight = 18.sp,
+                        color = colors.inkMuted
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (reminderPreview.isGpsVerified) "مربوط بموقع GPS" else "تقدير المنطقة الزمنية",
+                            fontFamily = PlexArabicFontFamily,
+                            fontSize = 12.sp,
+                            color = if (reminderPreview.isGpsVerified) colors.completed else colors.inkSecondary
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                val hasPerm = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.ACCESS_FINE_LOCATION
+                                ) == PackageManager.PERMISSION_GRANTED ||
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                if (hasPerm) refreshRegionLocation()
+                                else locationPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION
+                                    )
+                                )
+                            },
+                            enabled = !isRefreshingLocation,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(0.8.dp, colors.gold),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            if (isRefreshingLocation) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = colors.gold,
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text(
+                                    text = "تحديث الموقع",
+                                    fontFamily = PlexArabicFontFamily,
+                                    color = colors.gold,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                        }
+                    }
+                }
+
+                SubtleTopHairline(color = colors.border, modifier = Modifier.padding(horizontal = 16.dp))
+
+                ListItem(
+                    colors = itemColors,
+                    headlineContent = {
+                        Text("الاهتزاز", fontFamily = PlexArabicFontFamily, fontWeight = FontWeight.Medium)
+                    },
+                    leadingContent = { Icon(AppIcons.Vibration, contentDescription = null) },
+                    trailingContent = {
+                        Switch(
+                            checked = vibrationEnabled,
+                            onCheckedChange = { viewModel.setVibrationEnabled(it) },
+                            colors = switchColors
+                        )
+                    }
+                )
             }
 
-            SettingsGroup(title = "عن التطبيق والتحديثات") {
+            SettingsGroup(title = "التطبيق والتحديثات") {
                 ListItem(
                     colors = itemColors,
                     headlineContent = {
@@ -348,10 +484,9 @@ fun SettingsScreen(
                     },
                     supportingContent = {
                         Text(
-                            text = "الإصدار v${BuildConfig.VERSION_NAME}\nالمصدر المعتمد: كتاب حصن المسلم",
+                            text = "الإصدار v${BuildConfig.VERSION_NAME} • حصن المسلم",
                             fontFamily = PlexArabicFontFamily,
-                            fontSize = 12.sp,
-                            lineHeight = 19.sp
+                            fontSize = 12.sp
                         )
                     },
                     leadingContent = {
@@ -359,7 +494,7 @@ fun SettingsScreen(
                             painter = painterResource(id = R.drawable.app_logo),
                             contentDescription = "شعار نبض الذكر",
                             modifier = Modifier
-                                .size(42.dp)
+                                .size(40.dp)
                                 .clip(CircleShape)
                                 .border(0.8.dp, colors.borderGold, CircleShape)
                         )
@@ -372,21 +507,16 @@ fun SettingsScreen(
                     colors = itemColors,
                     modifier = Modifier.clickable(enabled = !isCheckingUpdate, onClick = triggerUpdateCheck),
                     headlineContent = {
-                        Text("التحقق من وجود تحديثات", fontFamily = PlexArabicFontFamily, fontWeight = FontWeight.Medium)
+                        Text("التحقق من التحديثات", fontFamily = PlexArabicFontFamily, fontWeight = FontWeight.Medium)
                     },
-                    supportingContent = {
-                        Text(
-                            text = if (isCheckingUpdate) "جاري فحص خوادم التحديث..."
-                            else "تحديث التطبيق وتثبيته من داخل البرنامج",
-                            fontFamily = PlexArabicFontFamily,
-                            fontSize = 12.sp
-                        )
-                    },
+                    supportingContent = if (isCheckingUpdate) {
+                        { Text("جاري الفحص...", fontFamily = PlexArabicFontFamily, fontSize = 12.sp) }
+                    } else null,
                     leadingContent = { Icon(AppIcons.SystemUpdate, contentDescription = null, tint = colors.gold) },
                     trailingContent = {
                         if (isCheckingUpdate) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                                 color = colors.gold,
                                 strokeWidth = 2.dp
                             )
@@ -411,6 +541,39 @@ fun SettingsScreen(
             AppUpdateDialog(
                 updateInfo = info,
                 onDismiss = { updateDialogInfo = null }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ScheduleTimeCell(
+    label: String,
+    time: String,
+    colors: com.nabdaldhikr.app.ui.theme.NabdPalette
+) {
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = colors.bgElevated,
+        border = BorderStroke(0.6.dp, colors.border)
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = label,
+                fontFamily = PlexArabicFontFamily,
+                fontSize = 11.5.sp,
+                color = colors.inkMuted
+            )
+            Text(
+                text = time,
+                fontFamily = PlexArabicFontFamily,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = colors.gold
             )
         }
     }

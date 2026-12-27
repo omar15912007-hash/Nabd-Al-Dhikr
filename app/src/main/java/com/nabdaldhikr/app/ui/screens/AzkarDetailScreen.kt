@@ -6,9 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.view.HapticFeedbackConstants
 import android.widget.Toast
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -88,7 +88,7 @@ fun AzkarDetailScreen(
     var buttonScale by remember { mutableFloatStateOf(1f) }
     val animatedButtonScale by animateFloatAsState(
         targetValue = buttonScale,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing),
         label = "CounterButtonScale"
     )
 
@@ -108,7 +108,7 @@ fun AzkarDetailScreen(
 
     val handleTap: () -> Unit = {
         if (!isCompleted) {
-            buttonScale = 0.93f
+            buttonScale = 0.96f
             azkarViewModel.incrementCount(categoryId, currentAzkar.id)
             if (vibrationEnabled) {
                 view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -116,13 +116,13 @@ fun AzkarDetailScreen(
 
             if (remaining - 1 <= 0) {
                 coroutineScope.launch {
-                    delay(340)
+                    delay(280)
                     buttonScale = 1f
                     moveToNext()
                 }
             } else {
                 coroutineScope.launch {
-                    delay(110)
+                    delay(120)
                     buttonScale = 1f
                 }
             }
@@ -172,7 +172,7 @@ fun AzkarDetailScreen(
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.centerAlignedTopAppBarColors(containerColor = colors.bg)
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = colors.bg)
                 )
                 SubtleTopHairline(color = colors.border)
             }
@@ -186,19 +186,9 @@ fun AzkarDetailScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (!isCompleted) {
-                        Text(
-                            text = "انقر في أي مكان للعد",
-                            fontFamily = PlexArabicFontFamily,
-                            fontSize = 11.sp,
-                            color = colors.inkMuted
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                    }
-
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -345,34 +335,26 @@ fun AzkarDetailScreen(
                     color = colors.surface,
                     border = BorderStroke(0.8.dp, colors.border)
                 ) {
-                    Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-                        Box(
-                            modifier = Modifier
-                                .width(3.dp)
-                                .fillMaxHeight()
-                                .background(colors.gold)
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "الفضل والأجر",
+                            fontFamily = PlexArabicFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.gold,
+                            fontSize = 13.sp
                         )
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "الفضل والأجر",
-                                fontFamily = PlexArabicFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.gold,
-                                fontSize = 13.sp
-                            )
-                            Text(
-                                text = currentAzkar.virtue,
-                                fontFamily = PlexArabicFontFamily,
-                                fontSize = (13.5f + fontScaleDelta * 0.4f).sp,
-                                color = colors.inkPrimary,
-                                lineHeight = 23.sp
-                            )
-                        }
+                        Text(
+                            text = currentAzkar.virtue,
+                            fontFamily = PlexArabicFontFamily,
+                            fontSize = (13.5f + fontScaleDelta * 0.4f).sp,
+                            color = colors.inkPrimary,
+                            lineHeight = 23.sp
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(18.dp))

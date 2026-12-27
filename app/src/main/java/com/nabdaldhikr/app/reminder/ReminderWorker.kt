@@ -6,7 +6,6 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -23,33 +22,46 @@ class ReminderWorker(
     override suspend fun doWork(): Result {
         val reminderType = inputData.getString("reminder_type") ?: "morning"
         val text = inputData.getString("text")
-            ?: if (reminderType == "morning") "لا تنسَ أذكار الصباح 🌅" else "لا تنسَ أذكار المساء 🌙"
+            ?: when (reminderType) {
+                "morning" -> "حان وقت أذكار الصباح بتوقيت منطقتك."
+                "evening" -> "حان وقت أذكار المساء بتوقيت منطقتك."
+                else -> "لا تنسَ أذكار النوم قبل أن تنام."
+            }
+
         showNotification(reminderType, text)
+
+        // جدولة إشعار اليوم التالي فلكياً وفق أحدث موقع ومنطقة زمنية
+        ReminderScheduler.scheduleNext(applicationContext, reminderType)
         return Result.success()
     }
 
     private fun showNotification(type: String, text: String) {
         val notificationManager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
-        val channelId = "azkar_reminders"
+        val channelId = "azkar_reminders_v2"
         val channel = NotificationChannel(
             channelId,
             "تذكيرات الأذكار",
-            NotificationManager.IMPORTANCE_DEFAULT
+            NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "تذكير بقراءة أذكار الصباح والمساء"
+            description = "تذكير بأذكار الصباح والمساء والنوم حسب موقعك"
+            enableVibration(true)
         }
         notificationManager.createNotificationChannel(channel)
 
-        val isMorning = type == "morning"
-        val notificationId = if (isMorning) 1001 else 1002
-        val title = if (isMorning) "أذكار الصباح 🌅" else "أذكار المساء 🌙"
+        val (notificationId, title) = when (type) {
+            "morning" -> 1001 to "أذكار الصباح"
+            "evening" -> 1002 to "أذكار المساء"
+            else -> 1003 to "أذكار النوم"
+        }
 
         val intent = Intent(applicationContext, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK
         }
         val pendingIntent = PendingIntent.getActivity(
-            applicationContext, notificationId, intent,
+            applicationContext,
+            notificationId,
+            intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -58,7 +70,7 @@ class ReminderWorker(
             .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
 

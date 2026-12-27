@@ -290,3 +290,122 @@ object QiblaMathUtils {
         return magnitudeMicroTesla < 20f || magnitudeMicroTesla > 75f
     }
 }
+
+/**
+ * نتيجة دمج مستشعرات البوصلة مع مراقب الانجراف (Drift Watchdog) لحل مشكلة انعكاس القبلة
+ * على المراكب البطيئة أو عند إغلاق التطبيق وإعادة فتحه.
+ */
+data class HeadingFusionOutput(
+    val headingDeg: Float,
+    val isReady: Boolean,
+    val isUsingDirectMagnetic: Boolean,
+    val isInterfered: Boolean,
+    val sourceLabelAr: String
+)
+
+/**
+ * محرك دمج نقي (Pure Kotlin) يجمع بين `TYPE_ROTATION_VECTOR` ومرجع الجاذبية + المغناطيسية:
+ * - يرفض القراءات غير المستقرة خلال أول 350ms بعد فتح الشاشة (Cold-Start Warmup).
+ * - إذا انحرف متجه الدوران > 20° عن المرجع المغناطيسي السليم لمدة >= 1000ms،
+ *   يتحول تلقائياً إلى الاتجاه المغناطيسي المُعوض عن الإمالة (Tilt-Compensated) لتفادي قفل الجيروسكوب أو الانقلاب 180°.
+ */
+class QiblaHeadingFusion(
+    private val warmupDurationMs: Long = 350L,
+    private val driftThresholdDeg: Float = 20f,
+    private val driftHoldMs: Long = 1000L
+) {
+    private var startTimeMs: Long = -1L
+    private var driftStartMs: Long = -1L
+    private var usingDirectMagnetic: Boolean = false
+    private var smoothedHeading: Float = 0f
+    private var hasSmoothedFix: Boolean = false
+
+    fun reset() {
+        startTimeMs = -1L
+        driftStartMs = -1L
+        usingDirectMagnetic = false
+        smoothedHeading = 0f
+        hasSmoothedFix = false
+    }
+
+    fun update(
+        nowMs: Long,
+        rvHeadingDeg: Float?,
+        magHeadingDeg: Float?,
+        fieldStrengthMicroTesla: Float,
+        magAccuracy: Int
+    ): HeadingFusionOutput {
+        if (startTimeMs < 0L) {
+            startTimeMs = nowMs
+        }
+
+        val isInterfered = if (fieldStrengthMicroTesla > 0f) {
+            QiblaMathUtils.isMagneticFieldInterfered(fieldStrengthMicroTesla)
+        } else {
+            false
+        }
+        val magHealthy = magHeadingDeg != null &&
+            !isInterfered &&
+            fieldStrengthMicroTesla in 22f..68f &&
+            magAccuracy >= 2 // SENSOR_STATUS_ACCURACY_MEDIUM = 2
+
+        // مراقب الانجراف بين RV والمرجع المغناطيسي السليم
+        if (rvHeadingDeg != null && magHealthy && magHeadingDeg != null) {
+            val drift = abs(QiblaMathUtils.calculateShortestAngleDelta(rvHeadingDeg, magHeadingDeg))
+            if (drift > driftThresholdDeg) {
+                if (driftStartMs < 0L) {
+                    driftStartMs = nowMs
+                } else if (nowMs - driftStartMs >= driftHoldMs) {
+                    usingDirectMagnetic = true
+                }
+            } else {
+                driftStartMs = -1L
+                if (drift < 10f) {
+                    usingDirectMagnetic = false
+                }
+            }
+        } else {
+            driftStartMs = -1L
+        }
+
+        val rawCandidate = when {
+            usingDirectMagnetic && magHeadingDeg != null -> magHeadingDeg
+            rvHeadingDeg != null -> rvHeadingDeg
+            magHeadingDeg != null -> {
+                usingDirectMagnetic = true
+                magHeadingDeg
+            }
+            else -> null
+        } ?: return HeadingFusionOutput(
+            headingDeg = smoothedHeading,
+            isReady = false,
+            isUsingDirectMagnetic = usingDirectMagnetic,
+            isInterfered = isInterfered,
+            sourceLabelAr = "جاري معايرة المستشعرات..."
+        )
+
+        val isWarmedUp = (nowMs - startTimeMs) >= warmupDurationMs
+        if (!hasSmoothedFix) {
+            smoothedHeading = QiblaMathUtils.normalize360(rawCandidate.toDouble()).toFloat()
+            hasSmoothedFix = true
+        } else {
+            val delta = QiblaMathUtils.calculateShortestAngleDelta(smoothedHeading, rawCandidate)
+            val alpha = if (abs(delta) > 15f) 0.28f else 0.14f
+            smoothedHeading = QiblaMathUtils.normalize360((smoothedHeading + delta * alpha).toDouble()).toFloat()
+        }
+
+        val label = when {
+            isInterfered -> "تداخل معدني — يُنصح بالتأكيد بالشمس"
+            usingDirectMagnetic -> "مرجع مغناطيسي مباشر"
+            else -> "دمج مستشعرات متطابق"
+        }
+
+        return HeadingFusionOutput(
+            headingDeg = smoothedHeading,
+            isReady = isWarmedUp,
+            isUsingDirectMagnetic = usingDirectMagnetic,
+            isInterfered = isInterfered,
+            sourceLabelAr = label
+        )
+    }
+}

@@ -2130,5 +2130,195 @@
         "repetition": 1
       }
     ]
+  },
+  {
+    "id": "study_azkar",
+    "nameAr": "أدعية المذاكرة وطلب العلم",
+    "nameEn": "Study & Knowledge Duas",
+    "azkarList": [
+      {
+        "id": 2901,
+        "text": "﴿رَبِّ اشْرَحْ لِي صَدْرِي ۝ وَيَسِّرْ لِي أَمْرِي ۝ وَاحْلُلْ عُقْدَةً مِّن لِّسَانِي ۝ يَفْقَهُوا قَوْلِي﴾",
+        "source": "سورة طه",
+        "hadithNumber": "25-28",
+        "virtue": "دعاء نبي الله موسى عليه السلام لشرح الصدر وتيسير الأمر والفهم.",
+        "repetition": 1,
+        "translationEn": "My Lord, expand for me my breast, and ease for me my task, and untie the knot from my tongue that they may understand my speech."
+      },
+      {
+        "id": 2902,
+        "text": "﴿رَّبِّ زِدْنِي عِلْمًا﴾",
+        "source": "سورة طه",
+        "hadithNumber": "114",
+        "virtue": "الدعاء القرآني المأمور به لطلب الزيادة في العلم النافع.",
+        "repetition": 3,
+        "translationEn": "My Lord, increase me in knowledge."
+      },
+      {
+        "id": 2903,
+        "text": "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا.",
+        "source": "سنن ابن ماجه",
+        "hadithNumber": "925",
+        "virtue": "جمع النبي ﷺ فيه خير العلم والرزق والعمل، وكان يقوله بعد صلاة الفجر.",
+        "repetition": 1,
+        "translationEn": "O Allah, I ask You for beneficial knowledge, goodly provision, and acceptable deeds."
+      },
+      {
+        "id": 2904,
+        "text": "اللَّهُمَّ انْفَعْنِي بِمَا عَلَّمْتَنِي، وَعَلِّمْنِي مَا يَنْفَعُنِي، وَزِدْنِي عِلْمًا.",
+        "source": "سنن الترمذي",
+        "hadithNumber": "3599",
+        "virtue": "دعاء جامع للانتفاع بالعلم وثباته وزيادته.",
+        "repetition": 1,
+        "translationEn": "O Allah, benefit me with what You have taught me, teach me what will benefit me, and increase me in knowledge."
+      },
+      {
+        "id": 2905,
+        "text": "اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلًا، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلًا.",
+        "source": "صحيح ابن حبان",
+        "hadithNumber": "974",
+        "virtue": "يُقال عند صعوبة المذاكرة أو الامتحان أو أي أمرٍ استصعب.",
+        "repetition": 3,
+        "translationEn": "O Allah, there is no ease except in what You make easy, and You make the difficult easy if You will."
+      },
+      {
+        "id": 2906,
+        "text": "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ.",
+        "source": "السنن الكبرى للنسائي",
+        "hadithNumber": "10405",
+        "virtue": "استغاثة عظيمة لطلب التوفيق والعون في جميع الشؤون.",
+        "repetition": 3,
+        "translationEn": "O Ever-Living, O Sustainer, in Your mercy I seek relief; rectify for me all of my affairs and do not leave me to myself even for the blink of an eye."
+      },
+      {
+        "id": 2907,
+        "text": "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ عِلْمٍ لَا يَنْفَعُ، وَمِنْ قَلْبٍ لَا يَخْشَعُ، وَمِنْ نَفْسٍ لَا تَشْبَعُ، وَمِنْ دَعْوَةٍ لَا يُسْتَجَابُ لَهَا.",
+        "source": "صحيح مسلم",
+        "hadithNumber": "2722",
+        "virtue": "استعاذة نبوية شريفة من العلم الذي لا ينفع صاحبه.",
+        "repetition": 1,
+        "translationEn": "O Allah, I seek refuge in You from knowledge that does not benefit, a heart that does not humble itself, a soul that is never satisfied, and a supplication that is not answered."
+      },
+      {
+        "id": 2908,
+        "text": "رَبِّ أَعِنِّي وَلَا تُعِنْ عَلَيَّ، وَانْصُرْنِي وَلَا تَنْصُرْ عَلَيَّ، وَامْكُرْ لِي وَلَا تَمْكُرْ عَلَيَّ، وَاهْدِنِي وَيَسِّرِ الْهُدَى لِي، وَانْصُرْنِي عَلَى مَنْ بَغَى عَلَيَّ.",
+        "source": "سنن أبي داود والترمذي",
+        "hadithNumber": "1510",
+        "virtue": "دعاء نبوي جامع لطلب العون والهداية والتيسير.",
+        "repetition": 1,
+        "translationEn": "My Lord, help me and do not help against me, grant me victory and do not grant victory against me, plan for me and do not plan against me, guide me and make guidance easy for me."
+      }
+    ]
+  },
+  {
+    "id": "wudu_azkar",
+    "nameAr": "أذكار الوضوء",
+    "nameEn": "Ablution (Wudu) Azkar",
+    "azkarList": [
+      {
+        "id": 3001,
+        "text": "بِسْمِ اللَّهِ.",
+        "source": "سنن أبي داود",
+        "hadithNumber": "101",
+        "virtue": "يُقال قبل البدء بالوضوء.",
+        "repetition": 1,
+        "translationEn": "In the name of Allah."
+      },
+      {
+        "id": 3002,
+        "text": "أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا اللَّهُ وَحْدَهُ لَا شَرِيكَ لَهُ، وَأَشْهَدُ أَنَّ مُحَمَّدًا عَبْدُهُ وَرَسُولُهُ.",
+        "source": "صحيح مسلم",
+        "hadithNumber": "234",
+        "virtue": "تُفتح لقائلها بعد الوضوء أبواب الجنة الثمانية.",
+        "repetition": 1,
+        "translationEn": "I bear witness that none has the right to be worshipped but Allah alone, without partner, and I bear witness that Muhammad is His servant and Messenger."
+      },
+      {
+        "id": 3003,
+        "text": "اللَّهُمَّ اجْعَلْنِي مِنَ التَّوَّابِينَ، وَاجْعَلْنِي مِنَ الْمُتَطَهِّرِينَ.",
+        "source": "سنن الترمذي",
+        "hadithNumber": "55",
+        "virtue": "يُقال بعد الفراغ من الوضوء مع الشهادتين.",
+        "repetition": 1,
+        "translationEn": "O Allah, make me among those who constantly repent and make me among those who purify themselves."
+      },
+      {
+        "id": 3004,
+        "text": "سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا أَنْتَ، أَسْتَغْفِرُكَ وَأَتُوبُ إِلَيْكَ.",
+        "source": "عمل اليوم والليلة للنسائي",
+        "hadithNumber": "81",
+        "virtue": "من أذكار الفراغ من الوضوء الثابتة.",
+        "repetition": 1,
+        "translationEn": "Glory be to You, O Allah, and praise be to You. I bear witness that none has the right to be worshipped but You. I seek Your forgiveness and repent to You."
+      }
+    ]
+  },
+  {
+    "id": "debt_rizq_azkar",
+    "nameAr": "دعاء الرزق وقضاء الدين",
+    "nameEn": "Provision & Debt Relief Duas",
+    "azkarList": [
+      {
+        "id": 3101,
+        "text": "اللَّهُمَّ اكْفِنِي بِحَلَالِكَ عَنْ حَرَامِكَ، وَأَغْنِنِي بِفَضْلِكَ عَمَّنْ سِوَاكَ.",
+        "source": "سنن الترمذي",
+        "hadithNumber": "3563",
+        "virtue": "دعاء عظيم لقضاء الدين ولو كان مثل جبل صير.",
+        "repetition": 3,
+        "translationEn": "O Allah, suffice me with Your lawful provision against the unlawful, and enrich me by Your bounty over all besides You."
+      },
+      {
+        "id": 3102,
+        "text": "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنَ الْهَمِّ وَالْحَزَنِ، وَالْعَجْزِ وَالْكَسَلِ، وَالْبُخْلِ وَالْجُبْنِ، وَضَلَعِ الدَّيْنِ وَغَلَبَةِ الرِّجَالِ.",
+        "source": "صحيح البخاري",
+        "hadithNumber": "6369",
+        "virtue": "كان النبي ﷺ يكثر من الاستعاذة به من ثقل الدين والهم.",
+        "repetition": 1,
+        "translationEn": "O Allah, I seek refuge in You from worry and grief, helplessness and laziness, stinginess and cowardice, the burden of debt, and being overpowered by men."
+      },
+      {
+        "id": 3103,
+        "text": "اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى.",
+        "source": "صحيح مسلم",
+        "hadithNumber": "2721",
+        "virtue": "دعاء جامع للغنى القلبي والعفاف والهداية.",
+        "repetition": 1,
+        "translationEn": "O Allah, I ask You for guidance, piety, chastity, and self-sufficiency."
+      }
+    ]
+  },
+  {
+    "id": "majlis_azkar",
+    "nameAr": "كفارة المجلس والمصيبة",
+    "nameEn": "Gathering & Calamity Duas",
+    "azkarList": [
+      {
+        "id": 3201,
+        "text": "سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا أَنْتَ، أَسْتَغْفِرُكَ وَأَتُوبُ إِلَيْكَ.",
+        "source": "سنن الترمذي",
+        "hadithNumber": "3433",
+        "virtue": "غُفر له ما كان في مجلسه ذلك.",
+        "repetition": 1,
+        "translationEn": "Glory be to You, O Allah, and praise be to You. I bear witness that none has the right to be worshipped but You. I seek Your forgiveness and repent to You."
+      },
+      {
+        "id": 3202,
+        "text": "إِنَّا لِلَّهِ وَإِنَّا إِلَيْهِ رَاجِعُونَ، اللَّهُمَّ أْجُرْنِي فِي مُصِيبَتِي، وَأَخْلِفْ لِي خَيْرًا مِنْهَا.",
+        "source": "صحيح مسلم",
+        "hadithNumber": "918",
+        "virtue": "أجره الله في مصيبته وأخلف له خيراً منها.",
+        "repetition": 1,
+        "translationEn": "Indeed we belong to Allah, and indeed to Him we will return. O Allah, reward me in my affliction and replace it with something better."
+      },
+      {
+        "id": 3203,
+        "text": "الْحَمْدُ لِلَّهِ الَّذِي عَافَانِي مِمَّا ابْتَلَاكَ بِهِ، وَفَضَّلَنِي عَلَى كَثِيرٍ مِمَّنْ خَلَقَ تَفْضِيلًا.",
+        "source": "سنن الترمذي",
+        "hadithNumber": "3432",
+        "virtue": "يُقال سراً عند رؤية مبتلى، وفضلُه أن يُعافى من ذلك البلاء.",
+        "repetition": 1,
+        "translationEn": "Praise be to Allah who has spared me from what He has afflicted you with, and preferred me greatly over much of His creation."
+      }
+    ]
   }
 ]

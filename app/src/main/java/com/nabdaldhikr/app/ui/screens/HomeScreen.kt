@@ -68,12 +68,12 @@ private val categoryFilters = listOf(
     CategoryFilter(
         "prayer",
         "الصلاة والمسجد",
-        setOf("after_prayer", "adhan_azkar", "mosque_enter", "mosque_exit", "istikhara")
+        setOf("wudu_azkar", "after_prayer", "adhan_azkar", "mosque_enter", "mosque_exit", "istikhara")
     ),
     CategoryFilter(
         "calm",
         "السكينة والدعاء",
-        setOf("worry_azkar", "distress_azkar", "anger_azkar", "quran_duas", "ruqyah", "sick_dua")
+        setOf("study_azkar", "worry_azkar", "distress_azkar", "debt_rizq_azkar", "anger_azkar", "quran_duas", "ruqyah", "sick_dua")
     ),
     CategoryFilter(
         "life",
@@ -81,7 +81,7 @@ private val categoryFilters = listOf(
         setOf(
             "home_enter", "home_exit", "restroom_enter", "restroom_exit",
             "food_azkar", "travel_azkar", "clothing_azkar", "rain_azkar",
-            "wind_azkar", "thunder_azkar", "sneezing_azkar", "market_dua"
+            "wind_azkar", "thunder_azkar", "sneezing_azkar", "market_dua", "majlis_azkar"
         )
     )
 )
@@ -114,7 +114,11 @@ val categoriesList = listOf(
     CategoryItem("ruqyah", "الرقية الشرعية", "Ruqyah", AppIcons.Shield),
     CategoryItem("general_azkar", "أذكار متنوعة", "General Azkar", AppIcons.AutoAwesome),
     CategoryItem("market_dua", "دعاء السوق", "Market Dua", AppIcons.Storefront),
-    CategoryItem("sick_dua", "دعاء المريض", "Sick Dua", AppIcons.LocalHospital)
+    CategoryItem("sick_dua", "دعاء المريض", "Sick Dua", AppIcons.LocalHospital),
+    CategoryItem("study_azkar", "أدعية المذاكرة وطلب العلم", "Study & Knowledge Duas", AppIcons.School),
+    CategoryItem("wudu_azkar", "أذكار الوضوء", "Ablution (Wudu) Azkar", AppIcons.CleanHands),
+    CategoryItem("debt_rizq_azkar", "دعاء الرزق وقضاء الدين", "Provision & Debt Relief", AppIcons.AccountBalanceWallet),
+    CategoryItem("majlis_azkar", "كفارة المجلس والمصيبة", "Gathering & Calamity Duas", AppIcons.Forum)
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -309,96 +313,84 @@ private fun DailyWerdHeroCard(
                     .offset(x = 34.dp, y = (-34).dp)
             )
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = greeting,
-                        fontFamily = PlexArabicFontFamily,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.goldMuted
-                    )
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = if (isDone) colors.completedSoft else colors.bgElevated,
-                        border = BorderStroke(0.6.dp, if (isDone) colors.completed.copy(alpha = 0.45f) else colors.border)
-                    ) {
-                        Text(
-                            text = "$totalCompleted / $totalCount",
-                            fontFamily = PlexArabicFontFamily,
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = if (isDone) colors.completed else colors.gold,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                        )
-                    }
-                }
-
-                Text(
-                    text = "﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾",
-                    fontFamily = AmiriFontFamily,
-                    fontSize = 20.sp,
-                    lineHeight = 32.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.inkPrimary,
-                    letterSpacing = 0.sp
-                )
-
-                LinearProgressIndicator(
-                    progress = { progress },
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(2.dp)),
-                    color = if (isDone) colors.completed else colors.gold,
-                    trackColor = colors.track
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text(
-                        text = when {
-                            totalCompleted == 0 -> "ابدأ وردك اليومي بطمأنينة"
-                            isDone -> "أتممت ورد اليوم كاملاً"
-                            else -> "واصل الذكر، تقبل الله طاعتك"
-                        },
-                        fontFamily = PlexArabicFontFamily,
-                        fontSize = 12.sp,
-                        color = colors.inkSecondary,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Button(
-                        onClick = onStartWerd,
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.gold,
-                            contentColor = colors.onGold
-                        ),
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                        modifier = Modifier.height(34.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = ctaLabel,
+                            text = greeting,
                             fontFamily = PlexArabicFontFamily,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = colors.goldMuted
                         )
+                        Surface(
+                            shape = RoundedCornerShape(50),
+                            color = if (isDone) colors.completedSoft else colors.bgElevated,
+                            border = BorderStroke(0.6.dp, if (isDone) colors.completed.copy(alpha = 0.45f) else colors.border)
+                        ) {
+                            Text(
+                                text = "$totalCompleted / $totalCount",
+                                fontFamily = PlexArabicFontFamily,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isDone) colors.completed else colors.gold,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
+
+                    Text(
+                        text = "﴿ أَلَا بِذِكْرِ اللَّهِ تَطْمَئِنُّ الْقُلُوبُ ﴾",
+                        fontFamily = AmiriFontFamily,
+                        fontSize = 20.sp,
+                        lineHeight = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.inkPrimary,
+                        letterSpacing = 0.sp
+                    )
+
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(2.dp)),
+                        color = if (isDone) colors.completed else colors.gold,
+                        trackColor = colors.track
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Button(
+                            onClick = onStartWerd,
+                            shape = RoundedCornerShape(50),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.gold,
+                                contentColor = colors.onGold
+                            ),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            modifier = Modifier.height(36.dp)
+                        ) {
+                            Text(
+                                text = ctaLabel,
+                                fontFamily = PlexArabicFontFamily,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
                 }
-            }
         }
     }
 }

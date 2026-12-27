@@ -8,8 +8,10 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.nabdaldhikr.app.data.LocationPreferences
 import com.nabdaldhikr.app.data.model.AzkarCategory
 import com.nabdaldhikr.app.data.repository.AzkarRepository
+import com.nabdaldhikr.app.util.SolarAstronomyUtils
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.time.ZoneId
+import java.time.ZonedDateTime
 
 private val Context.azkarDataStore by preferencesDataStore(name = "azkar_progress")
 
@@ -26,23 +30,23 @@ class AzkarViewModel(application: Application) : AndroidViewModel(application) {
 
     private val COUNTERS_KEY = stringSetPreferencesKey("counters")
     private val FAVORITES_KEY = stringSetPreferencesKey("favorites")
+    private val LAST_RESET_DAY_KEY = stringPreferencesKey("last_reset_day_key")
+    private val LAST_RESET_ZONE_KEY = stringPreferencesKey("last_reset_zone_id")
 
     private val _categories = MutableStateFlow<List<AzkarCategory>>(emptyList())
     val categories: StateFlow<List<AzkarCategory>> = _categories.asStateFlow()
 
-    // فهرس سريع O(1) بدل البحث الخطي O(N)
     private var categoryMap: Map<String, AzkarCategory> = emptyMap()
 
-    // Key format: "categoryId_azkarId", value: current count
     private val _counters = MutableStateFlow<Map<String, Int>>(emptyMap())
     val counters: StateFlow<Map<String, Int>> = _counters.asStateFlow()
 
     private val _favorites = MutableStateFlow<Set<String>>(emptySet())
     val favorites: StateFlow<Set<String>> = _favorites.asStateFlow()
 
-    // Debounce لمنع الكتابة المتكررة لـ DataStore عند كل نقرة
     private var persistJob: Job? = null
     private val PERSIST_DEBOUNCE_MS = 500L
+    private var isInitialized = false
 
     init {
         viewModelScope.launch {
@@ -66,6 +70,49 @@ class AzkarViewModel(application: Application) : AndroidViewModel(application) {
                 ?.toMap() ?: emptyMap()
 
             _favorites.value = preferences[FAVORITES_KEY]?.toSet() ?: emptySet()
+            isInitialized = true
+
+            applyRegionalDailyResetInternal(preferences[LAST_RESET_DAY_KEY])
+        }
+    }
+
+    /**
+     * فحص اليوم الشرعي الحالي حسب فجر المنطقة الجغرافية للمستخدم؛
+     * يُصفّر عدادات الأذكار تلقائياً عند دخول فجر جديد أو تغيّر المنطقة الزمنية.
+     */
+    fun checkAndApplyRegionalDailyReset() {
+        if (!isInitialized) return
+        viewModelScope.launch {
+            val preferences = dataStore.data.first()
+            applyRegionalDailyResetInternal(preferences[LAST_RESET_DAY_KEY])
+        }
+    }
+
+    private suspend fun applyRegionalDailyResetInternal(savedDayKey: String?) {
+        val loc = LocationPreferences.getEffectiveLocation(getApplication())
+        val zone = ZoneId.systemDefault()
+        val currentDayKey = SolarAstronomyUtils.computeIslamicDayKey(
+            now = ZonedDateTime.now(zone),
+            latitude = loc.latitude,
+            longitude = loc.longitude
+        )
+
+        if (savedDayKey == null) {
+            dataStore.edit { prefs ->
+                prefs[LAST_RESET_DAY_KEY] = currentDayKey
+                prefs[LAST_RESET_ZONE_KEY] = zone.id
+            }
+            return
+        }
+
+        if (savedDayKey != currentDayKey) {
+            persistJob?.cancel()
+            _counters.value = emptyMap()
+            dataStore.edit { prefs ->
+                prefs[COUNTERS_KEY] = emptySet()
+                prefs[LAST_RESET_DAY_KEY] = currentDayKey
+                prefs[LAST_RESET_ZONE_KEY] = zone.id
+            }
         }
     }
 
@@ -137,7 +184,6 @@ class AzkarViewModel(application: Application) : AndroidViewModel(application) {
         return Pair(completed, total)
     }
 
-    // توحيد منطق الحفظ (DRY)
     private suspend fun saveCounters() {
         dataStore.edit { preferences ->
             preferences[COUNTERS_KEY] = _counters.value.map { (k, v) -> "$k:$v" }.toSet()

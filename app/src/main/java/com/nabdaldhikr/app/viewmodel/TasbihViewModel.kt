@@ -20,9 +20,11 @@ import kotlinx.coroutines.launch
 data class TasbihDhikr(
     val id: String,
     val text: String,
-    val target: Int,
+    val target: Int, // 0 = عداد مفتوح (∞)
     val count: Int,
-    val isCustom: Boolean = false
+    val isCustom: Boolean = false,
+    val rounds: Int = 0,
+    val note: String? = null
 )
 
 private val Context.tasbihDataStore by preferencesDataStore(name = "tasbih_v2")
@@ -42,8 +44,8 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
         TasbihDhikr("b2", "الحمد لله", 33, 0),
         TasbihDhikr("b3", "الله أكبر", 33, 0),
         TasbihDhikr("b4", "لا إله إلا الله", 33, 0),
-        TasbihDhikr("b5", "أستغفر الله", 33, 0),
-        TasbihDhikr("b6", "سبحان الله وبحمده", 33, 0)
+        TasbihDhikr("b5", "أستغفر الله", 100, 0),
+        TasbihDhikr("b6", "سبحان الله وبحمده", 100, 0)
     )
 
     private val _dhikrList = MutableStateFlow<List<TasbihDhikr>>(defaultDhikrs)
@@ -63,8 +65,7 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
                     if (loaded.isNotEmpty()) {
                         _dhikrList.value = loaded
                     }
-                } catch (e: Exception) {
-                    e.printStackTrace()
+                } catch (_: Exception) {
                 }
             }
             val savedIdx = prefs[SELECTED_INDEX_KEY]?.toIntOrNull() ?: 0
@@ -72,22 +73,45 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun increment() {
+    /**
+     * يزيد العداد بمقدار 1، ويعيد true إذا أتمّ المستخدم دورة كاملة عند بلوغ الهدف.
+     * عند النقر بعد اكتمال الهدف تبدأ الدورة التالية تلقائياً من 1.
+     */
+    fun increment(): Boolean {
         val list = _dhikrList.value.toMutableList()
+        if (list.isEmpty()) return false
         val idx = _selectedIndex.value.coerceIn(0, list.lastIndex)
         val item = list[idx]
 
-        if (item.count < item.target) {
-            list[idx] = item.copy(count = item.count + 1)
-            _dhikrList.value = list
-            debouncedPersist()
+        val (nextCount, nextRounds, completedRound) = when {
+            item.target <= 0 -> Triple(item.count + 1, item.rounds, false)
+            item.count >= item.target -> Triple(1, item.rounds, false)
+            item.count + 1 == item.target -> Triple(item.target, item.rounds + 1, true)
+            else -> Triple(item.count + 1, item.rounds, false)
         }
+
+        list[idx] = item.copy(count = nextCount, rounds = nextRounds)
+        _dhikrList.value = list
+        debouncedPersist()
+        return completedRound
+    }
+
+    fun updateCurrentTarget(newTarget: Int) {
+        val list = _dhikrList.value.toMutableList()
+        if (list.isEmpty()) return
+        val idx = _selectedIndex.value.coerceIn(0, list.lastIndex)
+        val item = list[idx]
+        val clampedCount = if (newTarget > 0) item.count.coerceAtMost(newTarget) else item.count
+        list[idx] = item.copy(target = newTarget.coerceAtLeast(0), count = clampedCount)
+        _dhikrList.value = list
+        persistNow()
     }
 
     fun reset() {
         val list = _dhikrList.value.toMutableList()
+        if (list.isEmpty()) return
         val idx = _selectedIndex.value.coerceIn(0, list.lastIndex)
-        list[idx] = list[idx].copy(count = 0)
+        list[idx] = list[idx].copy(count = 0, rounds = 0)
         _dhikrList.value = list
         persistNow()
     }
@@ -95,25 +119,23 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
     fun selectDhikr(index: Int) {
         if (index in _dhikrList.value.indices) {
             _selectedIndex.value = index
-            viewModelScope.launch {
-                dataStore.edit { prefs ->
-                    prefs[SELECTED_INDEX_KEY] = index.toString()
-                }
-            }
+            persistNow()
         }
     }
 
-    fun addCustomDhikr(text: String, target: Int) {
+    fun addCustomDhikr(text: String, target: Int, note: String = "") {
         val cleanText = text.trim()
-        val validTarget = if (target > 0) target else 33
         if (cleanText.isBlank()) return
+        val cleanNote = note.trim().ifBlank { null }
 
         val newDhikr = TasbihDhikr(
             id = "c_${System.currentTimeMillis()}",
             text = cleanText,
-            target = validTarget,
+            target = target.coerceAtLeast(0),
             count = 0,
-            isCustom = true
+            isCustom = true,
+            rounds = 0,
+            note = cleanNote
         )
         val updated = _dhikrList.value + newDhikr
         _dhikrList.value = updated
@@ -121,7 +143,17 @@ class TasbihViewModel(application: Application) : AndroidViewModel(application) 
         persistNow()
     }
 
-    // توحيد منطق الحفظ (DRY)
+    fun deleteCustomDhikr(id: String) {
+        val current = _dhikrList.value
+        val targetIndex = current.indexOfFirst { it.id == id && it.isCustom }
+        if (targetIndex == -1) return
+        val updated = current.filterNot { it.id == id }
+        if (updated.isEmpty()) return
+        _dhikrList.value = updated
+        _selectedIndex.value = _selectedIndex.value.coerceIn(0, updated.lastIndex)
+        persistNow()
+    }
+
     private suspend fun saveState() {
         dataStore.edit { prefs ->
             prefs[TASBIH_DATA_KEY] = gson.toJson(_dhikrList.value)
