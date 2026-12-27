@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
             val settingsViewModel: SettingsViewModel = viewModel()
             val isDarkMode by settingsViewModel.isDarkMode.collectAsState()
             val fontScale by settingsViewModel.fontScale.collectAsState()
+            val reminderEnabled by settingsViewModel.reminderEnabled.collectAsState()
 
             SideEffect {
                 val barStyle = if (isDarkMode) {
@@ -65,6 +66,13 @@ class MainActivity : ComponentActivity() {
                 contract = ActivityResultContracts.RequestPermission()
             ) { isGranted ->
                 if (isGranted) {
+                    settingsViewModel.setReminderEnabled(true)
+                    ReminderScheduler.schedule(context, true)
+                }
+            }
+
+            LaunchedEffect(reminderEnabled) {
+                if (reminderEnabled) {
                     ReminderScheduler.schedule(context, true)
                 }
             }

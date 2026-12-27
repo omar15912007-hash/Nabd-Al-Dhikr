@@ -312,6 +312,23 @@ fun AzkarDetailScreen(
                 .padding(horizontal = 22.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
+            if (!currentAzkar.timing.isNullOrBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = colors.goldSoft,
+                    border = BorderStroke(0.6.dp, colors.borderGold),
+                    modifier = Modifier.padding(bottom = 16.dp)
+                ) {
+                    Text(
+                        text = currentAzkar.timing,
+                        fontFamily = PlexArabicFontFamily,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.gold,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp)
+                    )
+                }
+            }
             Text(
                 text = currentAzkar.text,
                 fontFamily = AmiriFontFamily,

@@ -1,20 +1,19 @@
 package com.nabdaldhikr.app.reminder
 
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.Context
-import androidx.work.Data
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
+import android.content.Intent
+import android.os.Build
 import androidx.work.WorkManager
 import com.nabdaldhikr.app.data.LocationPreferences
 import com.nabdaldhikr.app.util.DailyPrayerSchedule
 import com.nabdaldhikr.app.util.SolarAstronomyUtils
-import java.time.Duration
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.concurrent.TimeUnit
 
 data class ReminderPreviewTimes(
     val morningTime: String,
@@ -26,6 +25,8 @@ data class ReminderPreviewTimes(
 )
 
 object ReminderScheduler {
+
+    const val EXTRA_REMINDER_TYPE = "extra_reminder_type"
 
     const val MORNING_WORK = "morning_azkar_reminder"
     const val EVENING_WORK = "evening_azkar_reminder"
@@ -48,14 +49,17 @@ object ReminderScheduler {
             .putBoolean(KEY_ENABLED, reminderEnabled)
             .apply()
 
-        val workManager = WorkManager.getInstance(context)
+        // إلغاء أي مهام WorkManager قديمة لمنع تكرار الإشعارات
+        cancelLegacyWorkManagerJobs(context)
+
         if (!reminderEnabled) {
-            workManager.cancelUniqueWork(MORNING_WORK)
-            workManager.cancelUniqueWork(EVENING_WORK)
-            workManager.cancelUniqueWork(SLEEP_WORK)
+            cancelAlarm(context, "morning")
+            cancelAlarm(context, "evening")
+            cancelAlarm(context, "sleep")
             return
         }
 
+        ReminderNotifier.ensureChannel(context)
         scheduleNext(context, "morning")
         scheduleNext(context, "evening")
         scheduleNext(context, "sleep")
@@ -68,6 +72,8 @@ object ReminderScheduler {
 
     fun rescheduleIfEnabled(context: Context) {
         if (isEnabled(context)) {
+            cancelLegacyWorkManagerJobs(context)
+            ReminderNotifier.ensureChannel(context)
             scheduleNext(context, "morning")
             scheduleNext(context, "evening")
             scheduleNext(context, "sleep")
@@ -99,20 +105,23 @@ object ReminderScheduler {
             targetDateTime = ZonedDateTime.of(tomorrow, targetTimeFor(type, tomorrowSchedule), zone)
         }
 
-        val delayMillis = Duration.between(now, targetDateTime).toMillis().coerceAtLeast(60_000L)
-        val workName = workNameFor(type)
+        val triggerAtMillis = targetDateTime.toInstant().toEpochMilli()
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val pendingIntent = buildAlarmPendingIntent(context, type)
 
-        val request = OneTimeWorkRequestBuilder<ReminderWorker>()
-            .setInitialDelay(delayMillis, TimeUnit.MILLISECONDS)
-            .addTag("${type}_reminder")
-            .setInputData(buildNotificationInput(type))
-            .build()
-
-        WorkManager.getInstance(context).enqueueUniqueWork(
-            workName,
-            ExistingWorkPolicy.REPLACE,
-            request
-        )
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                if (alarmManager.canScheduleExactAlarms()) {
+                    alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                } else {
+                    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+                }
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+            }
+        } catch (_: SecurityException) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+        }
     }
 
     fun getTodayReminderTimes(context: Context): ReminderPreviewTimes {
@@ -135,6 +144,36 @@ object ReminderScheduler {
         )
     }
 
+    private fun cancelAlarm(context: Context, type: String) {
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        alarmManager.cancel(buildAlarmPendingIntent(context, type))
+    }
+
+    private fun cancelLegacyWorkManagerJobs(context: Context) {
+        val wm = WorkManager.getInstance(context)
+        wm.cancelUniqueWork(MORNING_WORK)
+        wm.cancelUniqueWork(EVENING_WORK)
+        wm.cancelUniqueWork(SLEEP_WORK)
+    }
+
+    private fun buildAlarmPendingIntent(context: Context, type: String): PendingIntent {
+        val intent = Intent(context, ReminderAlarmReceiver::class.java).apply {
+            putExtra(EXTRA_REMINDER_TYPE, type)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            requestCodeFor(type),
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun requestCodeFor(type: String): Int = when (type) {
+        "morning" -> 2001
+        "evening" -> 2002
+        else -> 2003
+    }
+
     private fun targetTimeFor(type: String, schedule: DailyPrayerSchedule): LocalTime = try {
         when (type) {
             "morning" -> schedule.fajr.plusMinutes(MORNING_OFFSET_MIN)
@@ -150,28 +189,10 @@ object ReminderScheduler {
         }
     }
 
-    private fun workNameFor(type: String): String = when (type) {
-        "morning" -> MORNING_WORK
-        "evening" -> EVENING_WORK
-        else -> SLEEP_WORK
-    }
-
     private fun formatArabicTime(time: LocalTime): String {
         val fmt = DateTimeFormatter.ofPattern("hh:mm a", Locale.US)
         return time.format(fmt)
             .replace("AM", "ص")
             .replace("PM", "م")
-    }
-
-    private fun buildNotificationInput(type: String): Data {
-        val text = when (type) {
-            "morning" -> "حان وقت أذكار الصباح بتوقيت منطقتك."
-            "evening" -> "حان وقت أذكار المساء بتوقيت منطقتك."
-            else -> "لا تنسَ أذكار النوم قبل أن تنام."
-        }
-        return Data.Builder()
-            .putString("reminder_type", type)
-            .putString("text", text)
-            .build()
     }
 }

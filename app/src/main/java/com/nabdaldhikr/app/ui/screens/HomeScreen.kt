@@ -406,14 +406,14 @@ private fun HomeFloatingDock(
 
     Surface(
         modifier = modifier.shadow(
-            elevation = 6.dp,
+            elevation = if (colors.isDark) 6.dp else 4.dp,
             shape = RoundedCornerShape(30.dp),
-            ambientColor = colors.bg,
-            spotColor = colors.goldMuted
+            ambientColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = if (colors.isDark) 0.4f else 0.08f),
+            spotColor = androidx.compose.ui.graphics.Color.Black.copy(alpha = if (colors.isDark) 0.35f else 0.10f)
         ),
         shape = RoundedCornerShape(30.dp),
         color = colors.surfaceElevated,
-        border = BorderStroke(1.dp, colors.borderGold)
+        border = BorderStroke(1.dp, if (colors.isDark) colors.borderGold else colors.border)
     ) {
         Row(
             modifier = Modifier

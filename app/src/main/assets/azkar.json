@@ -2138,6 +2138,7 @@
     "azkarList": [
       {
         "id": 2901,
+        "timing": "قبل المذاكرة",
         "text": "﴿رَبِّ اشْرَحْ لِي صَدْرِي ۝ وَيَسِّرْ لِي أَمْرِي ۝ وَاحْلُلْ عُقْدَةً مِّن لِّسَانِي ۝ يَفْقَهُوا قَوْلِي﴾",
         "source": "سورة طه",
         "hadithNumber": "25-28",
@@ -2146,16 +2147,8 @@
         "translationEn": "My Lord, expand for me my breast, and ease for me my task, and untie the knot from my tongue that they may understand my speech."
       },
       {
-        "id": 2902,
-        "text": "﴿رَّبِّ زِدْنِي عِلْمًا﴾",
-        "source": "سورة طه",
-        "hadithNumber": "114",
-        "virtue": "الدعاء القرآني المأمور به لطلب الزيادة في العلم النافع.",
-        "repetition": 3,
-        "translationEn": "My Lord, increase me in knowledge."
-      },
-      {
         "id": 2903,
+        "timing": "قبل المذاكرة",
         "text": "اللَّهُمَّ إِنِّي أَسْأَلُكَ عِلْمًا نَافِعًا، وَرِزْقًا طَيِّبًا، وَعَمَلًا مُتَقَبَّلًا.",
         "source": "سنن ابن ماجه",
         "hadithNumber": "925",
@@ -2165,6 +2158,7 @@
       },
       {
         "id": 2904,
+        "timing": "قبل المذاكرة",
         "text": "اللَّهُمَّ انْفَعْنِي بِمَا عَلَّمْتَنِي، وَعَلِّمْنِي مَا يَنْفَعُنِي، وَزِدْنِي عِلْمًا.",
         "source": "سنن الترمذي",
         "hadithNumber": "3599",
@@ -2173,7 +2167,18 @@
         "translationEn": "O Allah, benefit me with what You have taught me, teach me what will benefit me, and increase me in knowledge."
       },
       {
+        "id": 2902,
+        "timing": "أثناء المذاكرة",
+        "text": "﴿رَّبِّ زِدْنِي عِلْمًا﴾",
+        "source": "سورة طه",
+        "hadithNumber": "114",
+        "virtue": "الدعاء القرآني المأمور به لطلب الزيادة في العلم النافع.",
+        "repetition": 3,
+        "translationEn": "My Lord, increase me in knowledge."
+      },
+      {
         "id": 2905,
+        "timing": "عند الصعوبة والامتحان",
         "text": "اللَّهُمَّ لَا سَهْلَ إِلَّا مَا جَعَلْتَهُ سَهْلًا، وَأَنْتَ تَجْعَلُ الْحَزْنَ إِذَا شِئْتَ سَهْلًا.",
         "source": "صحيح ابن حبان",
         "hadithNumber": "974",
@@ -2183,6 +2188,7 @@
       },
       {
         "id": 2906,
+        "timing": "عند التوتر أو الامتحان",
         "text": "يَا حَيُّ يَا قَيُّومُ بِرَحْمَتِكَ أَسْتَغِيثُ، أَصْلِحْ لِي شَأْنِي كُلَّهُ، وَلَا تَكِلْنِي إِلَى نَفْسِي طَرْفَةَ عَيْنٍ.",
         "source": "السنن الكبرى للنسائي",
         "hadithNumber": "10405",
@@ -2191,7 +2197,48 @@
         "translationEn": "O Ever-Living, O Sustainer, in Your mercy I seek relief; rectify for me all of my affairs and do not leave me to myself even for the blink of an eye."
       },
       {
+        "id": 2908,
+        "timing": "عند دخول الامتحان",
+        "text": "رَبِّ أَعِنِّي وَلَا تُعِنْ عَلَيَّ، وَانْصُرْنِي وَلَا تَنْصُرْ عَلَيَّ، وَامْكُرْ لِي وَلَا تَمْكُرْ عَلَيَّ، وَاهْدِنِي وَيَسِّرِ الْهُدَى لِي، وَانْصُرْنِي عَلَى مَنْ بَغَى عَلَيَّ.",
+        "source": "سنن أبي داود والترمذي",
+        "hadithNumber": "1510",
+        "virtue": "دعاء نبوي جامع لطلب العون والهداية والتيسير.",
+        "repetition": 1,
+        "translationEn": "My Lord, help me and do not help against me, grant me victory and do not grant victory against me, plan for me and do not plan against me, guide me and make guidance easy for me."
+      },
+      {
+        "id": 2909,
+        "timing": "عند النسيان",
+        "text": "﴿وَاذْكُر رَّبَّكَ إِذَا نَسِيتَ وَقُلْ عَسَىٰ أَن يَهْدِيَنِ رَبِّي لِأَقْرَبَ مِنْ هَٰذَا رَشَدًا﴾",
+        "source": "سورة الكهف",
+        "hadithNumber": "24",
+        "virtue": "توجيه قرآني عند النسيان: تذكر الله بالتسبيح والتحميد وتدعوه أن يهديك للتذكر والصواب.",
+        "repetition": 1,
+        "translationEn": "And remember your Lord when you forget and say, 'Perhaps my Lord will guide me to what is nearer than this to right conduct.'"
+      },
+      {
+        "id": 2910,
+        "timing": "بعد المذاكرة",
+        "text": "الْحَمْدُ لِلَّهِ الَّذِي بِنِعْمَتِهِ تَتِمُّ الصَّالِحَاتُ.",
+        "source": "سنن ابن ماجه",
+        "hadithNumber": "3803",
+        "virtue": "شكر الله على إتمام المذاكرة والبركة فيما حُفظ وفُهم.",
+        "repetition": 1,
+        "translationEn": "Praise be to Allah, by whose favor good deeds are accomplished."
+      },
+      {
+        "id": 2911,
+        "timing": "بعد المذاكرة",
+        "text": "اللَّهُمَّ إِنِّي أَسْتَوْدِعُكَ مَا قَرَأْتُ وَمَا حَفِظْتُ وَمَا تَعَلَّمْتُ، فَرُدَّهُ إِلَيَّ عِنْدَ حَاجَتِي إِلَيْهِ، إِنَّكَ عَلَى كُلِّ شَيْءٍ قَدِيرٌ.",
+        "source": "دعاء عام مباح (ليس حديثاً نبوياً)",
+        "hadithNumber": "",
+        "virtue": "دعاء عام حسن المعنى يُقال بعد الانتهاء من المذاكرة للاستعانة بالله على استحضار العلم، مع التنبيه أنه ليس حديثاً نبوياً.",
+        "repetition": 1,
+        "translationEn": "O Allah, I entrust to You what I have read, memorized, and learned; return it to me when I need it. Indeed You are capable of all things."
+      },
+      {
         "id": 2907,
+        "timing": "بعد المذاكرة",
         "text": "اللَّهُمَّ إِنِّي أَعُوذُ بِكَ مِنْ عِلْمٍ لَا يَنْفَعُ، وَمِنْ قَلْبٍ لَا يَخْشَعُ، وَمِنْ نَفْسٍ لَا تَشْبَعُ، وَمِنْ دَعْوَةٍ لَا يُسْتَجَابُ لَهَا.",
         "source": "صحيح مسلم",
         "hadithNumber": "2722",
@@ -2200,13 +2247,14 @@
         "translationEn": "O Allah, I seek refuge in You from knowledge that does not benefit, a heart that does not humble itself, a soul that is never satisfied, and a supplication that is not answered."
       },
       {
-        "id": 2908,
-        "text": "رَبِّ أَعِنِّي وَلَا تُعِنْ عَلَيَّ، وَانْصُرْنِي وَلَا تَنْصُرْ عَلَيَّ، وَامْكُرْ لِي وَلَا تَمْكُرْ عَلَيَّ، وَاهْدِنِي وَيَسِّرِ الْهُدَى لِي، وَانْصُرْنِي عَلَى مَنْ بَغَى عَلَيَّ.",
-        "source": "سنن أبي داود والترمذي",
-        "hadithNumber": "1510",
-        "virtue": "دعاء نبوي جامع لطلب العون والهداية والتيسير.",
+        "id": 2912,
+        "timing": "بعد المذاكرة",
+        "text": "سُبْحَانَكَ اللَّهُمَّ وَبِحَمْدِكَ، أَشْهَدُ أَنْ لَا إِلَهَ إِلَّا أَنْتَ، أَسْتَغْفِرُكَ وَأَتُوبُ إِلَيْكَ.",
+        "source": "سنن الترمذي",
+        "hadithNumber": "3433",
+        "virtue": "كفارة مجلس المذاكرة وختامه بالاستغفار والذكر.",
         "repetition": 1,
-        "translationEn": "My Lord, help me and do not help against me, grant me victory and do not grant victory against me, plan for me and do not plan against me, guide me and make guidance easy for me."
+        "translationEn": "Glory be to You, O Allah, and praise be to You. I bear witness that none has the right to be worshipped but You. I seek Your forgiveness and repent to You."
       }
     ]
   },
@@ -2222,7 +2270,8 @@
         "hadithNumber": "101",
         "virtue": "يُقال قبل البدء بالوضوء.",
         "repetition": 1,
-        "translationEn": "In the name of Allah."
+        "translationEn": "In the name of Allah.",
+        "timing": "قبل الوضوء"
       },
       {
         "id": 3002,
@@ -2231,7 +2280,8 @@
         "hadithNumber": "234",
         "virtue": "تُفتح لقائلها بعد الوضوء أبواب الجنة الثمانية.",
         "repetition": 1,
-        "translationEn": "I bear witness that none has the right to be worshipped but Allah alone, without partner, and I bear witness that Muhammad is His servant and Messenger."
+        "translationEn": "I bear witness that none has the right to be worshipped but Allah alone, without partner, and I bear witness that Muhammad is His servant and Messenger.",
+        "timing": "بعد الوضوء"
       },
       {
         "id": 3003,
@@ -2240,7 +2290,8 @@
         "hadithNumber": "55",
         "virtue": "يُقال بعد الفراغ من الوضوء مع الشهادتين.",
         "repetition": 1,
-        "translationEn": "O Allah, make me among those who constantly repent and make me among those who purify themselves."
+        "translationEn": "O Allah, make me among those who constantly repent and make me among those who purify themselves.",
+        "timing": "بعد الوضوء"
       },
       {
         "id": 3004,
@@ -2249,7 +2300,8 @@
         "hadithNumber": "81",
         "virtue": "من أذكار الفراغ من الوضوء الثابتة.",
         "repetition": 1,
-        "translationEn": "Glory be to You, O Allah, and praise be to You. I bear witness that none has the right to be worshipped but You. I seek Your forgiveness and repent to You."
+        "translationEn": "Glory be to You, O Allah, and praise be to You. I bear witness that none has the right to be worshipped but You. I seek Your forgiveness and repent to You.",
+        "timing": "بعد الوضوء"
       }
     ]
   },
@@ -2299,7 +2351,8 @@
         "hadithNumber": "3433",
         "virtue": "غُفر له ما كان في مجلسه ذلك.",
         "repetition": 1,
-        "translationEn": "Glory be to You, O Allah, and praise be to You. I bear witness that none has the right to be worshipped but You. I seek Your forgiveness and repent to You."
+        "translationEn": "Glory be to You, O Allah, and praise be to You. I bear witness that none has the right to be worshipped but You. I seek Your forgiveness and repent to You.",
+        "timing": "بعد انتهاء المجلس"
       },
       {
         "id": 3202,
@@ -2308,7 +2361,8 @@
         "hadithNumber": "918",
         "virtue": "أجره الله في مصيبته وأخلف له خيراً منها.",
         "repetition": 1,
-        "translationEn": "Indeed we belong to Allah, and indeed to Him we will return. O Allah, reward me in my affliction and replace it with something better."
+        "translationEn": "Indeed we belong to Allah, and indeed to Him we will return. O Allah, reward me in my affliction and replace it with something better.",
+        "timing": "عند المصيبة"
       },
       {
         "id": 3203,
@@ -2317,7 +2371,8 @@
         "hadithNumber": "3432",
         "virtue": "يُقال سراً عند رؤية مبتلى، وفضلُه أن يُعافى من ذلك البلاء.",
         "repetition": 1,
-        "translationEn": "Praise be to Allah who has spared me from what He has afflicted you with, and preferred me greatly over much of His creation."
+        "translationEn": "Praise be to Allah who has spared me from what He has afflicted you with, and preferred me greatly over much of His creation.",
+        "timing": "عند رؤية مبتلى"
       }
     ]
   }

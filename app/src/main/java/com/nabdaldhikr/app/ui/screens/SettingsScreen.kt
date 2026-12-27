@@ -45,6 +45,7 @@ import com.google.android.gms.tasks.CancellationTokenSource
 import com.nabdaldhikr.app.BuildConfig
 import com.nabdaldhikr.app.R
 import com.nabdaldhikr.app.data.LocationPreferences
+import com.nabdaldhikr.app.reminder.ReminderNotifier
 import com.nabdaldhikr.app.reminder.ReminderScheduler
 import com.nabdaldhikr.app.ui.components.SubtleTopHairline
 import com.nabdaldhikr.app.ui.theme.AmiriFontFamily
@@ -231,7 +232,7 @@ fun SettingsScreen(
                     },
                     supportingContent = {
                         Text(
-                            text = if (isDarkMode) "ليالي المحراب" else "مخطوطة النهار",
+                            text = if (isDarkMode) "ليالي المحراب" else "النهار الزمردي",
                             fontFamily = PlexArabicFontFamily,
                             fontSize = 12.sp
                         )
@@ -407,15 +408,40 @@ fun SettingsScreen(
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = if (reminderPreview.isGpsVerified) "مربوط بموقع GPS" else "تقدير المنطقة الزمنية",
-                            fontFamily = PlexArabicFontFamily,
-                            fontSize = 12.sp,
-                            color = if (reminderPreview.isGpsVerified) colors.completed else colors.inkSecondary
-                        )
+                        OutlinedButton(
+                            onClick = {
+                                if (ReminderNotifier.canPostNotifications(context)) {
+                                    ReminderNotifier.showReminder(context, "test")
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar("تم إرسال إشعار تجريبي الآن")
+                                    }
+                                } else {
+                                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    } else {
+                                        coroutineScope.launch {
+                                            snackbarHostState.showSnackbar("فعّل إشعارات التطبيق من إعدادات الهاتف")
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(0.8.dp, colors.border),
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = "تجربة الإشعار",
+                                fontFamily = PlexArabicFontFamily,
+                                color = colors.inkPrimary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+
                         OutlinedButton(
                             onClick = {
                                 val hasPerm = ContextCompat.checkSelfPermission(
@@ -435,9 +461,10 @@ fun SettingsScreen(
                                 )
                             },
                             enabled = !isRefreshingLocation,
+                            modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(10.dp),
                             border = BorderStroke(0.8.dp, colors.gold),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) {
                             if (isRefreshingLocation) {
                                 CircularProgressIndicator(
@@ -456,6 +483,13 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    Text(
+                        text = if (reminderPreview.isGpsVerified) "مربوط بموقع GPS" else "تقدير المنطقة الزمنية",
+                        fontFamily = PlexArabicFontFamily,
+                        fontSize = 11.5.sp,
+                        color = if (reminderPreview.isGpsVerified) colors.completed else colors.inkSecondary
+                    )
                 }
 
                 SubtleTopHairline(color = colors.border, modifier = Modifier.padding(horizontal = 16.dp))

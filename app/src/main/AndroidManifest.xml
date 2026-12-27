@@ -37,6 +37,11 @@
         </activity>
 
         <receiver
+            android:name=".reminder.ReminderAlarmReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <receiver
             android:name=".reminder.BootReceiver"
             android:enabled="true"
             android:exported="false">

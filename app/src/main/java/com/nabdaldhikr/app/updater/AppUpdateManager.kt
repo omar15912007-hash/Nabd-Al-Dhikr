@@ -514,6 +514,7 @@ fun AppUpdateDialog(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val colors = NabdTheme.colors
     Dialog(
         onDismissRequest = { if (!isDownloading && !updateInfo.forceUpdate) onDismiss() },
         properties = DialogProperties(
@@ -521,10 +522,10 @@ fun AppUpdateDialog(
             dismissOnClickOutside = !isDownloading && !updateInfo.forceUpdate
         )
     ) {
-        Card(
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = CardBg),
-            border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGold.copy(alpha = 0.5f)),
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = colors.surfaceElevated,
+            border = androidx.compose.foundation.BorderStroke(0.8.dp, colors.borderGold),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
@@ -537,36 +538,44 @@ fun AppUpdateDialog(
                     modifier = Modifier
                         .size(52.dp)
                         .clip(CircleShape)
-                        .background(HeaderBg)
-                        .border(1.dp, PrimaryGold, CircleShape),
+                        .background(colors.goldSoft)
+                        .border(0.8.dp, colors.borderGold, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "✨", fontSize = 22.sp)
+                    Icon(
+                        imageVector = AppIcons.SystemUpdate,
+                        contentDescription = "تحديث التطبيق",
+                        tint = colors.gold,
+                        modifier = Modifier.size(24.dp)
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
                     text = "تحديث جديد متوفر",
-                    fontSize = 19.sp,
+                    fontFamily = AmiriFontFamily,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
-                    color = PrimaryGold,
-                    textAlign = TextAlign.Center
+                    color = colors.inkPrimary,
+                    textAlign = TextAlign.Center,
+                    letterSpacing = 0.sp
                 )
 
                 Spacer(modifier = Modifier.height(6.dp))
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = HeaderBg,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGold.copy(alpha = 0.4f))
+                    shape = RoundedCornerShape(50),
+                    color = colors.goldSoft,
+                    border = androidx.compose.foundation.BorderStroke(0.6.dp, colors.borderGold)
                 ) {
                     Text(
                         text = "الإصدار v${updateInfo.versionName}",
-                        fontSize = 13.sp,
+                        fontFamily = PlexArabicFontFamily,
+                        fontSize = 12.5.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = TextPrimary,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                        color = colors.gold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                 }
 
@@ -574,10 +583,11 @@ fun AppUpdateDialog(
 
                 if (updateInfo.changelog.isNotBlank()) {
                     Text(
-                        text = "ما الجديد في هذا التحديث:",
+                        text = "ما الجديد:",
+                        fontFamily = PlexArabicFontFamily,
                         fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = TextSecondary,
+                        fontWeight = FontWeight.SemiBold,
+                        color = colors.inkSecondary,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = TextAlign.Start
                     )
@@ -586,20 +596,21 @@ fun AppUpdateDialog(
 
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = ScreenBg,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, CardBorder),
+                        color = colors.bgElevated,
+                        border = androidx.compose.foundation.BorderStroke(0.8.dp, colors.border),
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(max = 130.dp)
                     ) {
                         Text(
                             text = updateInfo.changelog,
+                            fontFamily = PlexArabicFontFamily,
                             fontSize = 12.5.sp,
-                            color = TextPrimary.copy(alpha = 0.92f),
+                            color = colors.inkPrimary,
                             modifier = Modifier
                                 .padding(12.dp)
                                 .verticalScroll(rememberScrollState()),
-                            lineHeight = 19.sp
+                            lineHeight = 20.sp
                         )
                     }
                 }
@@ -608,7 +619,8 @@ fun AppUpdateDialog(
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = errorMessage.orEmpty(),
-                        color = Color(0xFFE57373),
+                        fontFamily = PlexArabicFontFamily,
+                        color = colors.danger,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
                     )
@@ -620,10 +632,10 @@ fun AppUpdateDialog(
                         progress = { downloadProgress },
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(8.dp)
-                            .clip(RoundedCornerShape(4.dp)),
-                        color = PrimaryGold,
-                        trackColor = ProgressTrack
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(3.dp)),
+                        color = colors.gold,
+                        trackColor = colors.track
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
@@ -632,14 +644,16 @@ fun AppUpdateDialog(
                     ) {
                         Text(
                             text = "${(downloadProgress * 100).toInt()}%",
+                            fontFamily = PlexArabicFontFamily,
                             fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = PrimaryGold
+                            fontWeight = FontWeight.SemiBold,
+                            color = colors.gold
                         )
                         Text(
                             text = String.format(Locale.US, "%.1f / %.1f MB", downloadedMb, totalMb),
+                            fontFamily = PlexArabicFontFamily,
                             fontSize = 12.sp,
-                            color = TextSecondary
+                            color = colors.inkSecondary
                         )
                     }
                 }
@@ -648,8 +662,8 @@ fun AppUpdateDialog(
                     Spacer(modifier = Modifier.height(12.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0x33D4AF37),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGold),
+                        color = colors.warningSoft,
+                        border = androidx.compose.foundation.BorderStroke(0.8.dp, colors.warning),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -658,13 +672,15 @@ fun AppUpdateDialog(
                         ) {
                             Text(
                                 text = "ترقية التوقيع الرسمي الدائم (لمرة واحدة)",
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryGold,
+                                fontFamily = PlexArabicFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.warning,
                                 fontSize = 12.5.sp
                             )
                             Text(
                                 text = "نسختك الحالية قديمة بتوقيع تجريبي مختلف، لذلك يرفض أندرويد استبدالها مباشرة. تم حفظ التحديث الجديد في مجلد التنزيلات (Downloads) باسم NabdAlDhikr-v${updateInfo.versionName}.apk — احذف التطبيق القديم مرة واحدة فقط ثم ثبّت النسخة الجديدة (ومع حماية جوجل اختر «مزيد من التفاصيل ← التثبيت على أي حال»). كل التحديثات القادمة ستُثبّت من داخل التطبيق دون حذف.",
-                                color = TextPrimary,
+                                fontFamily = PlexArabicFontFamily,
+                                color = colors.inkPrimary,
                                 fontSize = 11.sp,
                                 lineHeight = 16.sp
                             )
@@ -674,8 +690,8 @@ fun AppUpdateDialog(
                     Spacer(modifier = Modifier.height(12.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = HeaderBg,
-                        border = androidx.compose.foundation.BorderStroke(1.dp, PrimaryGold.copy(alpha = 0.5f)),
+                        color = colors.bgElevated,
+                        border = androidx.compose.foundation.BorderStroke(0.8.dp, colors.borderGold),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -683,15 +699,17 @@ fun AppUpdateDialog(
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(
-                                text = "🔐 مطلوب إذن تثبيت التحديث",
-                                fontWeight = FontWeight.Bold,
-                                color = PrimaryGold,
+                                text = "مطلوب إذن تثبيت التحديث",
+                                fontFamily = PlexArabicFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.gold,
                                 fontSize = 13.sp
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = "فعّل «السماح بتثبيت التطبيقات من هذا المصدر»، ولو ظهرت حماية جوجل اضغط «مزيد من التفاصيل ← التثبيت على أي حال».",
-                                color = TextSecondary,
+                                fontFamily = PlexArabicFontFamily,
+                                color = colors.inkSecondary,
                                 fontSize = 11.sp,
                                 textAlign = TextAlign.Center,
                                 lineHeight = 16.sp
@@ -702,7 +720,8 @@ fun AppUpdateDialog(
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = "ملاحظة حماية جوجل (Play Protect): عند ظهور نافذة الفحص اضغط «مزيد من التفاصيل ← التثبيت على أي حال».",
-                        color = TextSecondary,
+                        fontFamily = PlexArabicFontFamily,
+                        color = colors.inkSecondary,
                         fontSize = 11.sp,
                         textAlign = TextAlign.Center,
                         lineHeight = 16.sp
@@ -720,10 +739,10 @@ fun AppUpdateDialog(
                             onClick = onDismiss,
                             modifier = Modifier.weight(1f),
                             shape = RoundedCornerShape(12.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, TextSecondary.copy(alpha = 0.5f)),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextSecondary)
+                            border = androidx.compose.foundation.BorderStroke(0.8.dp, colors.border),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = colors.inkSecondary)
                         ) {
-                            Text(text = "لاحقاً", fontSize = 14.sp)
+                            Text(text = "لاحقاً", fontFamily = PlexArabicFontFamily, fontSize = 14.sp)
                         }
                     }
 
@@ -783,12 +802,12 @@ fun AppUpdateDialog(
                         modifier = Modifier.weight(1f),
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = PrimaryGold,
-                            contentColor = Color.Black
+                            containerColor = colors.gold,
+                            contentColor = colors.onGold
                         ),
                         enabled = !isDownloading
                     ) {
-                        Text(text = buttonText, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(text = buttonText, fontFamily = PlexArabicFontFamily, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
 
@@ -798,8 +817,9 @@ fun AppUpdateDialog(
                         onClick = { AppUpdateManager.openInBrowser(context, updateInfo.apkUrl) }
                     ) {
                         Text(
-                            text = "تحميل مباشر عبر المتصفح (رابط بديل)",
-                            color = PrimaryGold,
+                            text = "تحميل مباشر عبر المتصفح",
+                            fontFamily = PlexArabicFontFamily,
+                            color = colors.gold,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )

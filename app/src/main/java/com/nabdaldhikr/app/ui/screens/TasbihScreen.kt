@@ -434,18 +434,18 @@ private fun MisbahaBeadCord(
             val radius = (if (isDividerBead) 20.dp.toPx() else 16.dp.toPx()) * scale
 
             val bodyColor = when {
-                isDividerBead -> colors.gold
+                isDividerBead -> if (colors.isDark) colors.gold else Color(0xFFC9A148)
                 isRoundCompleted && distFromCenter < 0.08f -> colors.completed
                 colors.isDark -> Color(0xFF1A3A2E)
-                else -> Color(0xFFE7DFCF)
+                else -> Color(0xFF175B42)
             }
             val highlightColor = when {
-                isDividerBead -> Color(0xFFF6E4B4)
+                isDividerBead -> Color(0xFFF6E5B2)
                 isRoundCompleted && distFromCenter < 0.08f -> Color(0xFFA6E0BE)
                 colors.isDark -> Color(0xFF3E6F5C)
-                else -> Color(0xFFFFFFFF)
+                else -> Color(0xFF3E8C6E)
             }
-            val strokeColor = if (isDividerBead) colors.goldMuted else colors.borderGold
+            val strokeColor = if (isDividerBead) colors.goldMuted else if (colors.isDark) colors.borderGold else Color(0xFF0E3E2D)
 
             // ظل خفيف أسفل الحبة
             drawCircle(

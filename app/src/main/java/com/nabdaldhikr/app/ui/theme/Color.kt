@@ -60,30 +60,30 @@ val DarkNabdPalette = NabdPalette(
 )
 
 /**
- * مخطوطة النهار — Warm Parchment Linen & Deep Forest Ink
+ * النهار الزمردي — Alabaster Sage & Royal Emerald + Antique Gold
  */
 val LightNabdPalette = NabdPalette(
     isDark = false,
-    bg = Color(0xFFF6F2E9),
-    bgElevated = Color(0xFFEFE9DC),
-    surface = Color(0xFFFCF9F2),
+    bg = Color(0xFFF3F6F4),
+    bgElevated = Color(0xFFE8EFEA),
+    surface = Color(0xFFFFFFFF),
     surfaceElevated = Color(0xFFFFFFFF),
-    border = Color(0xFFE2D9C6),
-    borderGold = Color(0x529B7832),
-    gold = Color(0xFF9B7832),
-    goldMuted = Color(0xFF7B6029),
-    goldSoft = Color(0x179B7832),
-    inkPrimary = Color(0xFF13261E),
-    inkSecondary = Color(0xFF4D6257),
-    inkMuted = Color(0xFF7C8C83),
-    track = Color(0xFFE4DCCB),
-    completed = Color(0xFF2D7A52),
-    completedSoft = Color(0x1C2D7A52),
-    danger = Color(0xFFB33A3A),
-    dangerSoft = Color(0x1CB33A3A),
-    warning = Color(0xFFA56F1A),
-    warningSoft = Color(0x1CA56F1A),
-    onGold = Color(0xFFFCF9F2)
+    border = Color(0xFFD7E2DC),
+    borderGold = Color(0xFFCBB173),
+    gold = Color(0xFF14533C),
+    goldMuted = Color(0xFF8C6D2E),
+    goldSoft = Color(0x1414533C),
+    inkPrimary = Color(0xFF0F211B),
+    inkSecondary = Color(0xFF475E54),
+    inkMuted = Color(0xFF72877E),
+    track = Color(0xFFDCE7E1),
+    completed = Color(0xFF1E7E55),
+    completedSoft = Color(0x1A1E7E55),
+    danger = Color(0xFFB83B3B),
+    dangerSoft = Color(0x1AB83B3B),
+    warning = Color(0xFF9C6914),
+    warningSoft = Color(0x1A9C6914),
+    onGold = Color(0xFFFFFFFF)
 )
 
 // =====================================================================

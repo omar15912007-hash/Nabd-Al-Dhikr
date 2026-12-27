@@ -14,7 +14,8 @@ import com.nabdaldhikr.app.ui.theme.NabdTheme
 
 @Composable
 fun GoldDivider(modifier: Modifier = Modifier) {
-    val goldColor = NabdTheme.colors.gold
+    val colors = NabdTheme.colors
+    val goldColor = if (colors.isDark) colors.gold else Color(0xFFB89443)
 
     Canvas(
         modifier = modifier

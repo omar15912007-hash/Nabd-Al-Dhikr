@@ -16,5 +16,6 @@ data class Azkar(
     val hadithNumber: String = "",
     val virtue: String = "",
     val virtueEn: String = "",
-    val repetition: Int = 1
+    val repetition: Int = 1,
+    val timing: String? = null
 )
