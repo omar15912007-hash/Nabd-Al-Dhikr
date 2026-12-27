@@ -2,8 +2,6 @@ name: Android CI/CD Release & Auto-Update
 
 on:
   push:
-    branches:
-      - main
     tags:
       - 'v*.*.*'
   workflow_dispatch:
@@ -16,6 +14,10 @@ on:
         description: 'Release Notes / Changelog'
         required: false
         default: 'تحسينات في الأداء وإصلاح الأخطاء.'
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
